@@ -49,7 +49,7 @@ step(individual, input, seed, now) -> { individual, effects[] }
 | draft-0の `effect.kind` | Runtimeの扱い |
 |---|---|
 | `model_request` | 操作 `model.invoke` として門へ。答えは `event_type: "model_result"` のイベントで返す |
-| `proposal` | 選んだ候補の `kind` を操作として門へ。結果は `outcome` で返し、拒否は `status: "denied"` |
+| `proposal` | 下の「提案を操作に直す」に従って門へ。結果は `outcome` で返し、拒否は `status: "denied"` |
 | `wake_at` | 次の起床の希望。間隔と回数で切り詰める |
 | `no_op` | 記録だけ |
 
@@ -58,6 +58,24 @@ step(individual, input, seed, now) -> { individual, effects[] }
 - `step` には時間の上限を置き、別スレッドで動かします。
 - 人格の会話の返事も `proposal`（`kind: "utterance"`）として門を通します。
 - `model_request` の `source_event_ids` と `source_memory_ids` から、答えに付ける信頼の区分を決めます。
+
+### 提案を操作に直す
+
+| 選んだ候補 | 門に通す操作 | 相手 |
+|---|---|---|
+| きっかけのイベントでWorldが出した選択肢（`rest` と `no_op` も含む） | `kind` にかかわらず `world.choose` | その選択肢を出したWorld |
+| Worldの選択肢ではない `utterance`、`rest`、`no_op` | `kind` と同じ名前 | `local` |
+| どちらでもない | 拒否（`unknown_option`） | なし |
+
+- Worldの選択肢かどうかは、記録にあるイベントの `options` に同じ `option_id` があるかで決めます。`kind` が選択肢と違えば拒否します（`kind_mismatch`）。
+- Worldへの操作にはすべて委任が要ります。`rest` と `no_op` も届けないと、Worldは返答なし（失敗）として枠を閉じ、「何もしない」という選択が失敗に化けるためです。
+- `kind` と `option_id` は、`effect.proposed` と `effect.planned` に残します。許可の判断には使いません。
+
+### 個体の番号
+
+`run-manifest` と委任の `persona_id` は、Genomeの `individual_id` と同じ値です。違う値の `individual_id` を持つ入出力は拒否します。分岐した個体は新しい `individual_id` を持つので、元の個体の委任は使えません。
+
+外へ出す時は相手ごとの仮名に替えます。対応表はRuntimeが持ち主の台帳に置き、Genome、相手、公開用の書き出しには渡しません。
 
 Genomeで未決定の点: 忘れる入力（`forget_request` の案）で、消した記憶から生まれた信念をどこまで戻すか。決まるまでは、実行ごと消す方法だけを用意します。
 
@@ -97,6 +115,7 @@ CREATE TABLE budget (scope TEXT, unit TEXT, period TEXT, used INTEGER NOT NULL, 
 CREATE TABLE reservation (run_id TEXT, effect_id TEXT, attempt INTEGER, scope TEXT, unit TEXT, period TEXT,
                           amount INTEGER NOT NULL, settled INTEGER, PRIMARY KEY (run_id, effect_id, attempt, scope, unit));
 CREATE TABLE delegation (delegation_id TEXT PRIMARY KEY, body TEXT NOT NULL, revoked_at TEXT);
+CREATE TABLE pseudonym (individual_id TEXT, audience TEXT, pseudonym TEXT NOT NULL, PRIMARY KEY (individual_id, audience), UNIQUE (audience, pseudonym));
 CREATE TABLE journal_head (run_id TEXT PRIMARY KEY, seq INTEGER NOT NULL, hash TEXT NOT NULL);
 ```
 

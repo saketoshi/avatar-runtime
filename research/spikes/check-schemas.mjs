@@ -39,6 +39,8 @@ const cases = [
   ['別の人格の委任は使えない', 'deny', 'world.choose', 'mock-world', { ...run, delegation: { ...delegation, actor: ent('Persona', 'b') } }],
   ['委任なしの選択は拒否', 'deny', 'world.choose', 'mock-world', run],
   ['委任ありの選択は許可', 'allow', 'world.choose', 'mock-world', { ...run, delegation }],
+  ['手元で休むのは委任なしで許可', 'allow', 'rest', 'local', run],
+  ['Worldへ rest のまま送るのは拒否', 'deny', 'rest', 'mock-world', { ...run, delegation }],
   ['別の相手は拒否', 'deny', 'world.choose', 'other', { ...run, delegation }],
   ['委任にない操作は拒否', 'deny', 'mail.send', 'mock-world', { ...run, delegation }],
   ['期限ちょうどは拒否', 'deny', 'world.choose', 'mock-world', { ...run, now: 20, delegation }],
