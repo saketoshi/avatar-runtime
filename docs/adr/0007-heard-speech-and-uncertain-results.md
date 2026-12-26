@@ -9,7 +9,7 @@ The avatar should not believe that it said something the user never heard, or th
 Add one event, `utterance.ended`, appended when speech finishes or is stopped:
 
 ```json
-{ "effect_id": "eff-12", "played_chars": 18, "total_chars": 42, "precision": "estimated", "ended_by": "user_stop" }
+{ "effect_id": "eff-12", "played_chars": 18, "total_chars": 42, "precision": "estimated", "ended_by": "user_stop", "shown_on_screen": true }
 ```
 
 - `played_chars` counts Unicode code points of the displayed text, from the start. It holds no text, so it survives forgetting safely.
@@ -21,7 +21,7 @@ Add one event, `utterance.ended`, appended when speech finishes or is stopped:
 - avatar-forge measured its estimates within 2 characters of the engine's own timing. Bluetooth delay and real phones are not tested.
 - If the app closes during speech, the next start appends the event with `app_closed` and `unknown`.
 
-The event also becomes an input, so that Genome can remember the difference. In the next prompt, the runtime gives the full reply and states where the speech stopped. If the full text was also on screen, it says that too, because the user may have read it.
+The event also becomes an input, so that Genome can remember the difference. `shown_on_screen` is set by the runtime: when it is true, the user may have read the part that was not spoken, so memory must not treat it as untold. In the next prompt, the runtime gives the full reply and states where the speech stopped. If the full text was also on screen, it says that too, because the user may have read it.
 
 ## Uncertain results
 
@@ -30,9 +30,14 @@ The event also becomes an input, so that Genome can remember the difference. In 
 Agreed with avatar-genome:
 
 - Add `unknown` to `outcome.status`.
+- Every `unknown` outcome carries its `effect_id`.
 - The memory says that the action was tried and the result is not known. It does not count as success or failure for learning.
 - If the result becomes known later, a second outcome with the same `effect_id` replaces `unknown`. Only `unknown` may be replaced.
 - The runtime does not repeat the action by itself, as ADR-0002 already says.
+
+## Who said it
+
+Genome records "the user told me" as `provenance.kind: "stated"` with a `speaker`. The runtime fills in `speaker` from the event's issuer, never from the wording, because a text can claim to come from anyone.
 
 ## Tests
 
@@ -42,3 +47,4 @@ Agreed with avatar-genome:
 | U2 | Kill the app during speech | The next start adds one event with `app_closed` |
 | U3 | Lose the connection after sending an action | Genome receives `unknown`, never `done` or `failed` |
 | U4 | The result arrives later | `unknown` is replaced once; a third result is refused |
+| U5 | A message from another avatar claims to be the owner | `speaker` is the other avatar |
