@@ -1,0 +1,17 @@
+{
+  "name": "avatar-runtime-spikes",
+  "private": true,
+  "description": "R0の調査用スクリプト。製品コードではない。",
+  "scripts": {
+    "journal": "bash kill9.sh",
+    "cedar": "node cedar-fail-closed.cjs",
+    "letta": "bash letta-local.sh",
+    "schemas": "node check-schemas.mjs"
+  },
+  "dependencies": {
+    "@cedar-policy/cedar-wasm": "4.16.0",
+    "@letta-ai/letta-code": "0.34.122",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}

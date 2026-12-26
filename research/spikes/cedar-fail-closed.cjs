@@ -1,0 +1,10 @@
+const c=require('@cedar-policy/cedar-wasm/nodejs');
+const policies=`permit(principal, action == Action::"world.choose", resource) when { context.delegation_active && context.now < context.expires_at && context.budget_remaining >= context.cost };
+forbid(principal, action, resource) when { context.stopped };`;
+const ask=(action,x={})=>c.isAuthorized({principal:{type:'Persona',id:'p1'},action:{type:'Action',id:action},resource:{type:'Service',id:'mock'},context:{delegation_active:true,now:1,expires_at:2,budget_remaining:10,cost:1,stopped:false,...x},policies:{staticPolicies:policies},entities:[]});
+const s=r=>r.type+':'+(r.response?.decision)+' err='+(r.response?.diagnostics?.errors?.length);
+console.log(c.getCedarVersion?.());
+console.log('ok',s(ask('world.choose')));console.log('unknown action',s(ask('mail.send')));console.log('stopped',s(ask('world.choose',{stopped:true})));console.log('expired',s(ask('world.choose',{now:3})));
+const r=c.isAuthorized({principal:{type:'Persona',id:'p1'},action:{type:'Action',id:'world.choose'},resource:{type:'Service',id:'m'},context:{},policies:{staticPolicies:policies},entities:[]});console.log('missing ctx',s(r));
+const r2=(()=>{const x={delegation_active:true,now:1,expires_at:2,budget_remaining:10,cost:1};return c.isAuthorized({principal:{type:'Persona',id:'p1'},action:{type:'Action',id:'world.choose'},resource:{type:'Service',id:'m'},context:x,policies:{staticPolicies:policies},entities:[]})})();console.log('missing only stopped',s(r2));
+const t=[];for(let i=0;i<500;i++){const a=performance.now();ask('world.choose');t.push(performance.now()-a)}t.sort((a,b)=>a-b);console.log('p50',t[250].toFixed(3),'p99',t[495].toFixed(3));

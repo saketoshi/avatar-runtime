@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/saketoshi/avatar-runtime/design/schemas/journal-event.schema.json",
+  "title": "記録の1イベント",
+  "$comment": "下書き。契約としては未確定。",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1-draft"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "type": {
+      "enum": [
+        "run.started",
+        "run.resumed",
+        "input.accepted",
+        "step.started",
+        "step.applied",
+        "step.failed",
+        "effect.proposed",
+        "policy.decided",
+        "effect.planned",
+        "effect.succeeded",
+        "effect.failed",
+        "effect.uncertain",
+        "wake.scheduled",
+        "life.changed",
+        "control.changed",
+        "manifest.changed",
+        "delegation.granted",
+        "delegation.revoked",
+        "approval.granted",
+        "cancel.sent",
+        "denial.sent",
+        "content.deleted"
+      ]
+    },
+    "trust": {
+      "enum": [
+        "owner",
+        "environment",
+        "other_agent",
+        "model",
+        "runtime"
+      ],
+      "description": "入力経路で決まる。本文の内容からは決めない。"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "epoch": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "causation_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "body": {
+      "type": "object",
+      "description": "本文は入れず、content_refで参照する。"
+    },
+    "content_ref": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ref": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "ref",
+            "sha256"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "prev_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "seq",
+    "event_id",
+    "type",
+    "trust",
+    "occurred_at",
+    "epoch",
+    "causation_id",
+    "body",
+    "content_ref",
+    "prev_hash",
+    "hash"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "step.applied"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "type": "object",
+            "properties": {
+              "input_seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "attempt": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "seed": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "now": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "世界の開始からの秒数（Genomeの契約案の sim_time）"
+              },
+              "state_hash": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "input_seq",
+              "attempt",
+              "seed",
+              "now",
+              "state_hash"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "step.started",
+              "step.failed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "type": "object",
+            "properties": {
+              "input_seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "attempt": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "seed": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "now": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "世界の開始からの秒数（Genomeの契約案の sim_time）"
+              }
+            },
+            "required": [
+              "input_seq",
+              "attempt",
+              "seed",
+              "now"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

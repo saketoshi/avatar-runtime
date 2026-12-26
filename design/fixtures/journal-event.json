@@ -1,0 +1,55 @@
+{
+  "schema": "journal-event.schema.json",
+  "valid": {
+    "schema_version": "0.1-draft",
+    "run_id": "synthetic-01",
+    "seq": 3,
+    "event_id": "evt-1",
+    "type": "step.applied",
+    "trust": "runtime",
+    "occurred_at": "2026-01-01T09:00:00Z",
+    "epoch": 1,
+    "causation_id": null,
+    "body": {
+      "input_seq": 1,
+      "attempt": 1,
+      "seed": "00000000000000000000000000000000",
+      "now": 32400,
+      "state_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "content_ref": null,
+    "prev_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "invalid": [
+    {
+      "why": "人格が自分で信頼の区分を作る",
+      "change": {
+        "trust": "trusted"
+      }
+    },
+    {
+      "why": "通し番号が0",
+      "change": {
+        "seq": 0
+      }
+    },
+    {
+      "why": "知らないイベント",
+      "change": {
+        "type": "permission.granted"
+      }
+    },
+    {
+      "why": "状態ハッシュのない遷移",
+      "change": {
+        "body": {
+          "input_seq": 1,
+          "attempt": 1,
+          "seed": "00000000000000000000000000000000",
+          "now": 32400
+        }
+      }
+    }
+  ]
+}
