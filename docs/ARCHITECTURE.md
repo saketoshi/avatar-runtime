@@ -40,7 +40,7 @@ flowchart LR
 
 ## Genomeとの接続
 
-正本はavatar-genomeの[契約案 draft-0](https://github.com/saketoshi/avatar-genome/blob/claude/project-thread-bnsd73/docs/research/CONTRACT_DRAFT.md)（未確定）です。Runtimeはその型を写さず、固定した版を読み込んで検査します。
+正本はavatar-genomeの[契約案 draft-0](https://github.com/saketoshi/avatar-genome/pull/1)（未確定）です。Runtimeはその型を写さず、固定した版を読み込んで検査します。
 
 ```text
 step(individual, input, seed, now) -> { individual, effects[] }
@@ -53,12 +53,13 @@ step(individual, input, seed, now) -> { individual, effects[] }
 | `wake_at` | 次の起床の希望。間隔と回数で切り詰める |
 | `no_op` | 記録だけ |
 
-- `seed` は、実行の種と入力の番号から作ります。`now` は入力に付いた時刻です。どちらも `step.applied` に残します。
+- `seed` は、実行の種と入力の番号から作ります。`now` は入力に付いた `sim_time` で、世界の開始からの秒数（整数）です。実時刻の `recorded_at` はRuntimeが付けます。どちらも `step.applied` に残します。
 - 判定は `effect_id` に結び付けます。モデル呼び出しには `proposal_id` がないためです。提案なら `proposal_id` も併記します。
 - `step` には時間の上限を置き、別スレッドで動かします。
-- 人格の会話の返事も `proposal` の1種として門を通します。
+- 人格の会話の返事も `proposal`（`kind: "utterance"`）として門を通します。
+- `model_request` の `source_event_ids` と `source_memory_ids` から、答えに付ける信頼の区分を決めます。
 
-Genomeに確認中の点: 返事を表す `kind` の名前、`model_request` に元のイベントと記憶の番号を入れること、`sim_time` の形式と前後の比べ方、記憶を忘れる入力。
+Genomeで未決定の点: 忘れる入力（`forget_request` の案）で、消した記憶から生まれた信念をどこまで戻すか。決まるまでは、実行ごと消す方法だけを用意します。
 
 ## 1つの入力の流れ
 

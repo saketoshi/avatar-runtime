@@ -14,7 +14,7 @@
       "input_seq": 1,
       "attempt": 1,
       "seed": "00000000000000000000000000000000",
-      "now": "day01T09:00",
+      "now": 32400,
       "state_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     },
     "content_ref": null,
@@ -47,7 +47,7 @@
           "input_seq": 1,
           "attempt": 1,
           "seed": "00000000000000000000000000000000",
-          "now": "day01T09:00"
+          "now": 32400
         }
       }
     }

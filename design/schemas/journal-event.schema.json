@@ -159,8 +159,9 @@
                 "pattern": "^[0-9a-f]{32}$"
               },
               "now": {
-                "type": "string",
-                "minLength": 1
+                "type": "integer",
+                "minimum": 0,
+                "description": "世界の開始からの秒数（Genomeの契約案の sim_time）"
               },
               "state_hash": {
                 "type": "string",
@@ -209,8 +210,9 @@
                 "pattern": "^[0-9a-f]{32}$"
               },
               "now": {
-                "type": "string",
-                "minLength": 1
+                "type": "integer",
+                "minimum": 0,
+                "description": "世界の開始からの秒数（Genomeの契約案の sim_time）"
               }
             },
             "required": [
