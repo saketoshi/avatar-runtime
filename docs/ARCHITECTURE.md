@@ -159,7 +159,7 @@ avatar-runtime export <name> --public|--private
 
 | 相手 | 受け取る | 渡す | 決まっていないこと |
 |---|---|---|---|
-| Genome | パッケージ、`step`、型のスキーマ | イベントと結果、拒否の理由 | 上の「確認中の点」、実装言語 |
+| Genome | パッケージ、`step`、型のスキーマ | イベントと結果、拒否の理由 | 忘れる処理の範囲、実装言語 |
 | Forge | 外見と声の設定（中身は読まない） | 発話、表情、ジェスチャーの指示 | 表情名の対応表 |
 | World | 出来事、選択肢、行動の結果 | 許可済みの行動、`action_id` | なし。[Worldの設計案](https://github.com/saketoshi/avatar-world/pull/1)（未承認）どおり、Worldが模擬の時刻を持ち、Runtimeは実時刻を記録に付ける。返答の時間切れはRuntimeが判断して知らせる |
 | Protocol | 外部とのやり取りの形 | 記録から作る体験の証明 | 署名の方式 |
