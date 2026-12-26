@@ -47,7 +47,7 @@ One commit then:
 - deletes the content of the targets
 - marks every other affected item as withdrawn
 - deletes the current state, and every snapshot and summary later than the first target
-- deletes affected entries from search indexes
+- deletes affected entries from search indexes, including embeddings
 
 From then on, prompts, recall, search and export skip withdrawn items. Model calls and speech in progress that saw an affected item are cancelled. If an answer still arrives, it is discarded and its cost is still counted.
 
@@ -82,6 +82,8 @@ Deletion works only if text exists in one place.
 - This covers the whole body of an input, not only its sentences. "Sadness 900 at 23:40" also says something.
 - When saving state, the runtime replaces text fields with references, and puts the text back before calling `step`. Genome can keep plain text in its types. Genome marks each text field in its schema with `"x-text": true`, so that the runtime does not have to guess.
 - `state_hash` is computed over the form with references.
+
+**An embedding is content, not a number.** Published work recovers short texts from their embeddings ([arXiv 2310.06816](https://arxiv.org/abs/2310.06816)). avatar-genome's memory study favours search by meaning, with one embedding per exchange. Each one is a row in its own table, keyed by the exchange, with its source event ids and the name and version of the embedding model. It is deleted in the withdrawal commit and made again only from items that return. It never appears in events or in `state_hash`. If the embedding model changes, all rows are made again. At 384 numbers of one byte each, 10,000 exchanges need about 4 MB, so a plain scan is enough and no vector database is needed.
 
 **No plain hashes of content.** ADR-0002 stored a SHA-256 of each text. Someone who guesses a short sentence can confirm it from the hash after the text is deleted. Instead, each content row gets a random 128-bit salt, stored in that row, and events store `SHA-256(salt + text)`. Deleting the row deletes the salt.
 
