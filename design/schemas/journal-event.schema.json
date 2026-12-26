@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/saketoshi/avatar-runtime/design/schemas/journal-event.schema.json",
-  "title": "記録の1イベント",
-  "$comment": "下書き。契約としては未確定。",
+  "title": "One event in the journal",
+  "$comment": "Draft. Not final as a contract.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -56,7 +56,7 @@
         "model",
         "runtime"
       ],
-      "description": "入力経路で決まる。本文の内容からは決めない。"
+      "description": "Decided by the input path, never from the content of the body."
     },
     "occurred_at": {
       "type": "string",
@@ -80,7 +80,7 @@
     },
     "body": {
       "type": "object",
-      "description": "本文は入れず、content_refで参照する。"
+      "description": "Holds no content; refer to it with content_ref."
     },
     "content_ref": {
       "anyOf": [
@@ -162,7 +162,7 @@
               "now": {
                 "type": "integer",
                 "minimum": 0,
-                "description": "世界の開始からの秒数（Genomeの契約案の sim_time）"
+                "description": "Seconds since the start of the world (sim_time in Genome's contract draft)"
               },
               "state_hash": {
                 "type": "string",
@@ -213,7 +213,7 @@
               "now": {
                 "type": "integer",
                 "minimum": 0,
-                "description": "世界の開始からの秒数（Genomeの契約案の sim_time）"
+                "description": "Seconds since the start of the world (sim_time in Genome's contract draft)"
               }
             },
             "required": [

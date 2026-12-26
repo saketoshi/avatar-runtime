@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/saketoshi/avatar-runtime/design/schemas/run-manifest.schema.json",
-  "title": "1つの実行の設定",
-  "$comment": "下書き。契約としては未確定。",
+  "title": "Settings for one run",
+  "$comment": "Draft. Not final as a contract.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -16,7 +16,7 @@
     "persona_id": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
-      "description": "Genomeの individual_id と同じ値"
+      "description": "Same value as Genome's individual_id"
     },
     "genome": {
       "type": "object",
@@ -181,7 +181,7 @@
         "none",
         "inbox"
       ],
-      "description": "端末への通知はR2の後半で、回数と時間帯の許可と一緒に加える。"
+      "description": "Device notifications are added in the second half of R2, together with permission for frequency and hours."
     },
     "limits": {
       "type": "object",

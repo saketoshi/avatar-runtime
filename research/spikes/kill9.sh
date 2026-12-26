@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 書き込み中のプロセスをSIGKILLで30回落とし、イベントと状態が食い違わないかを見る。
-# 電源断は再現していない（OSのキャッシュは残る）。
+# Kills a writing process with SIGKILL 30 times and checks that events and state do not disagree.
+# Power loss is not reproduced (the OS cache survives).
 set -u
 cd "$(dirname "$0")"
 D=$(mktemp -d)

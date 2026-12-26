@@ -25,13 +25,13 @@
   },
   "invalid": [
     {
-      "why": "相手を限定しない",
+      "why": "does not limit the party",
       "change": {
         "audience": "*"
       }
     },
     {
-      "why": "何でも許す",
+      "why": "permits anything",
       "change": {
         "actions": [
           "*"
@@ -39,13 +39,13 @@
       }
     },
     {
-      "why": "再委任",
+      "why": "re-delegation",
       "change": {
         "redelegation": true
       }
     },
     {
-      "why": "期限なし",
+      "why": "no expiry",
       "change": {
         "expires_at": null
       }

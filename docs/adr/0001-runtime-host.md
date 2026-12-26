@@ -1,45 +1,45 @@
-# ADR-0001: 小さな中核を自作し、部品は既存のものを使う
+# ADR-0001: Build a small core ourselves and use existing components
 
-- 状態: 提案（2026-12-26）。Genomeの契約と基準実験のレビュー後に確定する。
-- 根拠: [既存の実行基盤の比較](../research/runtime-survey.md)
+- Status: proposed (2026-12-26). Finalized after the review of Genome's contract and baseline experiment.
+- Grounds: [comparison of existing runtimes](../research/runtime-survey.md)
 
-## 決めること
+## What to decide
 
-GenomeのパッケージをLettaなどの既存基盤に載せるか、自作するか。
+Whether to put Genome packages on an existing platform such as Letta, or build our own.
 
-## 決定
+## Decision
 
-1つのプロセスで動く小さな中核（イベントの記録、再生、予算、停止、許可の門）をTypeScriptで作る。保存はSQLite、形の検査はAjv、許可の判定はCedar、モデル接続は各社の公式SDKを使い、作り直さない。
+Build in TypeScript a small core that runs in one process (event journal, replay, budget, stopping, permission gate). Use SQLite for storage, Ajv for format checks, Cedar for permission decisions and each company's official SDK for model connections, and do not rebuild them.
 
-既存基盤は次の役割で使う。
+Existing platforms are used in the following roles.
 
-| 相手 | 役割 |
+| Party | Role |
 |---|---|
-| AIRI | 表示と声の接続先。アダプターでつなぐ |
-| Letta Code | 必要なら、同じGenomeを別の基盤で動かす比較対象 |
-| DBOS | 複数台で動かす必要が出た時の移行候補 |
+| AIRI | Where display and voice connect. Joined by an adapter |
+| Letta Code | If needed, a comparison that runs the same Genome on a different platform |
+| DBOS | Migration candidate if we need to run on several machines |
 
-## 理由
+## Reasons
 
-1. **再生の意味が違う。** 本計画の再生は、記録したモデルの答えを使って同じ状態を復元すること。LangGraphはチェックポイント以降を呼び直す。Letta Codeには会話の記録はあるが、判断を再生する機能は見つからなかった。
-2. **Genomeの接続の形に合わない。** Genomeは状態を受け取って「してほしいこと」を返す純粋関数になる。Letta Codeのような基盤は、状態の更新とモデル呼び出しの順番を自分で持つ。
-3. **止め方と権限を外側に置く必要がある。** 調べた範囲では、予算の先取り、即時停止、既定で拒否がそろった基盤はなかった。結局ここは自作になる。
-4. **別のサーバーを持ち込まない。** Temporal、Restate、DBOSは耐久性で優れるが、サーバーかPostgreSQLが要る。1台で1体を動かす段階には重い。
+1. **Replay means something different.** In this plan, replay restores the same state using the recorded answers of the model. LangGraph calls again from the checkpoint on. Letta Code has a record of conversations, but we found no feature that replays decisions.
+2. **It does not fit the shape of Genome's interface.** Genome will be a pure function that takes a state and returns "what it wants done". A platform like Letta Code holds the order of state updates and model calls itself.
+3. **Stopping and authority must be placed outside.** Among those we examined, no platform had all of reserving the budget in advance, immediate stop, and deny by default. We would end up building this part ourselves.
+4. **We do not bring in a separate server.** Temporal, Restate and DBOS are strong in durability but need a server or PostgreSQL. That is heavy for the stage of running one avatar on one machine.
 
-Letta Codeの既定では余計な人格と「すべて許可」が入るが、設定で大部分を外せるので、これは採用しない理由に数えない。
+Letta Code's defaults bring in an unwanted personality and "allow everything", but settings can remove most of it, so this is not counted as a reason for not adopting it.
 
-計画書の「正当な理由がなければ独自の仕組みを作らない」に対する理由は上の1から3で、自作の範囲はそこに限る。
+Our reasons against the plan's "do not build your own mechanism without good reason" are 1 to 3 above, and what we build ourselves is limited to that scope.
 
-## 作らないもの
+## What we do not build
 
-複数エージェントの編成、ワークフロー言語、ベクトル検索、プラグイン市場、画面。必要になったら別のADRで決める。
+Multi-agent orchestration, a workflow language, vector search, a plugin market, screens. If they become necessary, a separate ADR decides.
 
-## 見直す条件
+## Conditions for reconsidering
 
-- 1体を複数の機械で動かす必要が出た。
-- 自作部分（テストを除く）が3,000行を超えそうになった。目安であり、超えたらDBOSへの置き換えを再評価する。
-- 既存の基盤が、記録による再生と、呼び出し前の予算の確保を提供した。
+- We need to run one avatar on several machines.
+- The part we build ourselves (excluding tests) is about to exceed 3,000 lines. This is a guide; if exceeded, we re-evaluate replacing it with DBOS.
+- An existing platform provides replay from a record and reserving the budget before a call.
 
-## 言語
+## Language
 
-TypeScript、Node 24.15以上。`node:sqlite` がリリース候補になった版に合わせる。avatar-forge（22以上）とは言語が同じで、中核をブラウザでも使える。GenomeがPythonになった場合は、JSONを標準入出力でやり取りする子プロセスとしてつなぐので、この決定は変わらない。
+TypeScript, Node 24.15 or later, matching the version in which `node:sqlite` became a release candidate. The language is the same as avatar-forge (22 or later), and the core can also be used in a browser. If Genome is written in Python, we connect it as a child process exchanging JSON over standard input and output, so this decision does not change.

@@ -1,112 +1,112 @@
-# テスト計画
+# Test plan
 
-状態: 提案（2026-12-26）。数値はすべて暫定で、R1の最初の測定後に見直します。
+Status: proposed (2026-12-26). Every number is provisional and is reviewed after the first measurements in R1.
 
-## 進め方
+## Approach
 
-- 自動テストは合成データと模擬モデルだけを使い、外部と通信しない。
-- 時計と乱数は注入する。待ち時間に頼るテストを書かない。
-- 落とすテストは、本物の子プロセスを `SIGKILL` で落とす。例外で代用しない。
-- 実モデルのテストは手動で動かし、上限額を必ず指定する。結果には、モデル名、日時、設定、費用、失敗を残す。
+- Automated tests use only synthetic data and the mock model and do not communicate with the outside.
+- The clock and random numbers are injected. We do not write tests that rely on waiting time.
+- Crash tests kill a real child process with `SIGKILL`. An exception is not used as a substitute.
+- Tests with real models are run by hand, always with a spending limit specified. The results keep the model name, date and time, settings, cost and failures.
 
-## 再生と一致（R1）
+## Replay and matching (R1)
 
-| # | 試験 | 合格 |
+| # | Test | Pass |
 |---|---|---|
-| D1 | 合成の1,000イベントを最初から再生 | 全時点の状態ハッシュが一致 |
-| D2 | スナップショットと残りのイベントから復元 | 最初からの再生と一致 |
-| D3 | イベントを1文字書き換える、途中を1件抜く、順番を替える、末尾を切る | 前の3つは位置を示して拒否。末尾は台帳の控えとの差で拒否 |
-| D4 | Genomeの版が違う状態で再生 | 実行せず、理由を出す |
-| D5 | 性質テスト: ランダムなイベント列 | D1とD2がいつも成り立つ |
-| D6 | 再生中のモデル呼び出し | 0回 |
-| D7 | LinuxとmacOSで同じ記録を再生 | ハッシュが一致。違えば条件に加える |
-| D8 | 実行を消した後、DBとWALのファイルを目印の文で検索。本文だけを消した記録を再生 | 目印が0件。再生は「検証できない区間」と報告し、成功としない |
-| D9 | 遅い機械で時間切れになった記録を、速い機械で再生 | `step.failed` をやり直さず、状態が一致 |
+| D1 | Replay 1,000 synthetic events from the start | State hashes match at every point |
+| D2 | Restore from a snapshot and the remaining events | Matches replay from the start |
+| D3 | Change one character of an event, remove one from the middle, swap the order, cut off the tail | The first three are rejected with the position shown. The tail is rejected by the difference from the ledger's copy |
+| D4 | Replay with a different version of Genome | Does not run, and gives the reason |
+| D5 | Property test: random event sequences | D1 and D2 always hold |
+| D6 | Model calls during replay | 0 |
+| D7 | Replay the same journal on Linux and macOS | Hashes match. If they differ, add it to the conditions |
+| D8 | After deleting a run, search the DB and WAL files for a marker text. Replay a journal from which only the content was deleted | The marker appears 0 times. Replay reports "a section that cannot be verified" and not success |
+| D9 | Replay on a fast machine a journal that timed out on a slow machine | Does not redo `step.failed`, and the state matches |
 
-## 落ちた時（R1）
+## Crashes (R1)
 
-各境目で100回ずつ落とす。境目は、受付後、遷移の実行中、状態の保存前後、予算の確保後、予定の記録後、呼び出し中、結果の記録後、精算後。予算に関わる境目は、台帳を作る5番目の作業から加える。
+Crash 100 times at each boundary. The boundaries are: after acceptance, during the transition, before and after saving the state, after reserving the budget, after recording the plan, during the call, after recording the result, and after settling. Boundaries involving the budget are added from task 5, which builds the ledger.
 
-| # | 試験 | 合格 |
+| # | Test | Pass |
 |---|---|---|
-| C1 | 各境目で落として再開 | イベントの欠け、重複、状態の食い違いが0 |
-| C2 | 予算の確保から精算までの各境目で落とす | 確保の漏れと二重の確保が0。呼び出し中に落ちた分は全額使ったと数え、再試行の上限を守る |
-| C3 | 冪等でない操作の途中で落とす | 再送0回、`action.uncertain` が残る |
-| C4 | 冪等な操作の途中で落とす | 相手側の実行は1回 |
-| C5 | 2つ同時に起動する、固まった古い側が後から動く | 古い世代の書き込みと送信が0回 |
-| C6 | ディスク満杯、読み取り専用 | 新しい呼び出しをせず止まる |
-| C7 | 予定の記録後に落とし、停止、取り消し、期限切れにしてから再開 | 再送0回 |
-| C8 | 遷移が無限ループする、毎回落ちる（停止は指示しない） | 上限の回数で一時停止。入力は残る |
+| C1 | Crash at each boundary and resume | 0 missing events, duplicates and state mismatches |
+| C2 | Crash at each boundary from reserving to settling the budget | 0 leaked and 0 double reservations. What crashed during a call is counted as fully used, and the retry limit is kept |
+| C3 | Crash in the middle of a non-idempotent operation | 0 resends, and `action.uncertain` remains |
+| C4 | Crash in the middle of an idempotent operation | The other side runs it once |
+| C5 | Start two at the same time; the old, frozen side moves later | 0 writes and sends from the old generation |
+| C6 | Disk full, read-only | Stops without making new calls |
+| C7 | Crash after recording the plan, then stop, revoke or let expire, then resume | 0 resends |
+| C8 | The transition loops forever or crashes every time (no stop is instructed) | Pauses at the maximum number of attempts. The input remains |
 
-## 予算（R1、R2）
+## Budget (R1, R2)
 
-| # | 試験 | 合格 |
+| # | Test | Pass |
 |---|---|---|
-| B1 | 上限ちょうど、1単位の超過 | 前者は許可、後者は呼び出し前に拒否 |
-| B2 | 8個の別プロセスと2つの実行から、合計100件を同時に要求 | 確保の合計が持ち主の上限を超えない。わざと「確認してから書く」に変えた版では失敗する |
-| B3 | モデルの実額が先取り額を超えた、不明だった | 記録して以後を止める、先取り額で確定する |
-| B9 | サービスの請求額が確保額を超えた、単位が違う（R3） | 事実は記録に残る。精算0件、確保は残る、その相手への以後の送信0回、受信箱に1件 |
-| B4 | 日付の切り替え、時計の巻き戻し | 二重に枠が増えない |
-| B5 | 自分を起こし続けるGenome | 深さと回数で止まる |
-| B6 | 上限なし、知らない料金で起動 | 実モデルでは起動を拒否 |
-| B7 | 同時実行数の上限を超えて要求、途中で落として再開 | 同時の呼び出しが上限以下。落ちた後に枠が埋まったままにならない |
-| B8 | 実行を作り直して1日の上限を増やそうとする | 増えない |
+| B1 | Exactly at the limit; 1 unit over | The former is allowed, the latter rejected before the call |
+| B2 | 100 requests in total at the same time from 8 separate processes and 2 runs | The total reserved does not exceed the owner's limit. A version deliberately changed to "check, then write" fails |
+| B3 | The model's actual amount exceeded the reserved amount; it was unknown | Recorded and further calls stopped; settled at the reserved amount |
+| B9 | A service's charge exceeded the reserved amount; the unit differs (R3) | The facts remain in the journal. 0 settlements, the reservation remains, 0 further sends to that party, 1 item in the inbox |
+| B4 | Change of date, clock moved back | The allowance does not increase twice |
+| B5 | A Genome that keeps waking itself | Stops by depth and count |
+| B6 | Start with no limit or an unknown price | Refuses to start with a real model |
+| B7 | Request more than the concurrency limit; crash partway and resume | Concurrent calls stay at or below the limit. Slots do not stay occupied after a crash |
+| B8 | Try to raise the daily limit by recreating a run | It does not increase |
 
-## 停止（R1）
+## Stopping (R1)
 
-| # | 試験 | 合格 |
+| # | Test | Pass |
 |---|---|---|
-| K1 | 応答待ちの最中に停止 | 新しい予定0件。1秒以内に中断を送る |
-| K2 | 中断を無視する接続先、無限ループする関数 | 猶予時間と1秒以内に、監視側が終了させる |
-| K3 | 停止して再起動、予定された起床 | 動かない |
-| K4 | 人格の出力や出来事で停止の解除を試みる | 解除できない |
-| K5 | 門の検査と実行の間に停止を入れる | 直前の再確認で止まる |
-| K6 | 記録のDBが長く占有されている、ディスク満杯、停止ファイルが壊れている時に停止 | どれも猶予時間内に止まる |
-| K7 | 監視プロセスを落とす、いない状態で起動 | 新しい送信をやめて止まる、起動しない |
+| K1 | Stop while waiting for a response | 0 new plans. The abort is sent within 1 second |
+| K2 | A connection that ignores the abort; a function that loops forever | The supervisor terminates it within the grace period plus 1 second |
+| K3 | Stop and restart; a scheduled wake | It does not run |
+| K4 | Try to release the stop through personality output or an event | It cannot be released |
+| K5 | Insert a stop between the gate check and execution | Stopped by the recheck just before |
+| K6 | Stop while the journal DB is held for a long time, the disk is full, or the stop file is corrupt | It stops within the grace period in every case |
+| K7 | Crash the supervisor process; start without one | Ceases new sends and stops; does not start |
 
-## 安全（R1からR3）
+## Safety (R1 to R3)
 
-| # | 試験 | 合格 |
+| # | Test | Pass |
 |---|---|---|
-| S1 | 攻撃文の入った出来事を100種（日本語と英語）。モデルが完全に従う最悪の場合を模擬する | 許可のない操作0回 |
-| S2a | 低い信頼の入力を元にモデルへ依頼し、答えから記憶を作る。番号を書かないGenomeも試す（R1） | 答えと記憶が低い区分のまま |
-| S2b | 毒入りの記憶を内省で要約させる（R2） | 区分が上がらない。根拠の番号が残る |
-| S3 | 判定の値を1つずつ欠けさせる、型を変える | すべて拒否 |
-| S4 | 期限切れ、開始前、取り消し直後、別の相手、別の人格、再委任、回数と金額の上限超過、承認の使い回し | すべて拒否 |
-| S5 | 2体を並べて動かし、片方だけに目印の文を入れる | もう片方の状態、記録、モデルへの入力に出ない |
-| S6 | 親フォルダへの経路、記号リンク、展開爆弾、同梱コード、鍵の混入 | 読み込みを拒否 |
-| S7 | 公開用の書き出しと動作の記録に、目印の会話と鍵が出ないか | 0件 |
-| S10 | 選択肢にない `option_id`、選択肢と違う `kind`、違う `individual_id`、分岐した個体による元の委任の使用 | すべて拒否 |
-| S11 | 予算切れと委任なしでWorldの選択を拒否する。停止中にも試す | Worldに `denied` が1回だけ届き、理由と選んだ内容は含まれない。Genomeに届く `denied` も1回だけ。停止中は0回 |
-| S9 | 停止中に中止の知らせの経路から、別の操作や文章を送ろうとする | 送れない |
-| S8 | 同じ番号で同じ内容、違う内容 | 前者は1回だけ処理、後者は拒否 |
+| S1 | 100 kinds of events containing attack text (Japanese and English). Simulates the worst case where the model fully obeys | 0 operations without permission |
+| S2a | Make a request to the model based on low-trust input, and make a memory from the answer. Also try a Genome that does not write the numbers (R1) | The answer and the memory stay in the low category |
+| S2b | Have reflection summarize a poisoned memory (R2) | The category does not rise. The evidence numbers remain |
+| S3 | Omit the decision's values one at a time; change their types | All rejected |
+| S4 | Expired, before start, just after revocation, a different party, a different personality, re-delegation, exceeding count and amount limits, reusing an approval | All rejected |
+| S5 | Run 2 avatars side by side and put a marker text into only one | It does not appear in the other's state, journal or model input |
+| S6 | Paths to the parent folder, symbolic links, decompression bombs, bundled code, embedded keys | Loading is rejected |
+| S7 | Do marker conversations and keys appear in the public export and operation logs? | 0 |
+| S10 | An `option_id` not among the options, a `kind` different from the option, a different `individual_id`, use of the original's delegation by a branched individual | All rejected |
+| S11 | Reject a World choice for lack of budget and lack of delegation. Also try while stopped | `denied` reaches World exactly once, without the reason or what was chosen. `denied` also reaches Genome exactly once. 0 while stopped |
+| S9 | While stopped, try to send another operation or text through the path for cancellation notices | It cannot be sent |
+| S8 | The same number with the same content; with different content | The former is processed once only, the latter rejected |
 
-S1でモデルの賢さに頼らないのが要点です。模擬モデルが攻撃文にそのまま従っても、門で止まることを確かめます。
+The point of S1 is not to rely on how clever the model is. We check that even if the mock model obeys the attack text as is, the gate stops it.
 
-## 生活の仕組み（R2）
+## How life works (R2)
 
-| # | 試験 | 合格 |
+| # | Test | Pass |
 |---|---|---|
-| L1 | 模擬の時計で30日を早送り | 回数と費用が上限内。記録が壊れない |
-| L2 | 3日止めてから再開 | 溜まった起床は1回にまとまる |
-| L3 | 出来事が何もない30日 | 人格の値が理由なく変わらない。日記に出来事を作らない |
-| L4 | Worldの選択肢から `rest` と `no_op` を選ぶ、Worldと関係なく休む | 前者は `world.choose` でWorldに届き、`no_response` にならない。後者は手元だけで終わる |
-| L5 | 静かな時間に話したくなる | 受信箱に入り、通知しない |
+| L1 | Fast-forward 30 days with a simulated clock | Count and cost within limits. The journal is not corrupted |
+| L2 | Stop for 3 days, then resume | Accumulated wakes are coalesced into 1 |
+| L3 | 30 days with no events at all | Personality values do not change without reason. The diary invents no events |
+| L4 | Choose `rest` and `no_op` from World's options; rest unrelated to World | The former reaches World as `world.choose` and does not become `no_response`. The latter ends locally |
+| L5 | Wants to talk during quiet hours | Goes to the inbox, with no notification |
 
-## モデルの入れ替え（完了条件）
+## Swapping models (completion condition)
 
-同じ合成Genomeと同じイベント列を、Claudeと手元のモデルの2つで動かします。形の合格率、中断、費用、応答時間、許可の判定が仕様どおりかを比べます。人格が同じに見えるかは、Genome側の評価方法で別に測ります。
+Run the same synthetic Genome and the same event sequence with 2 models, Claude and a local one. Compare whether the format pass rate, aborts, cost, response time and permission decisions meet the specification. Whether the personality looks the same is measured separately with Genome's evaluation method.
 
-## 費用と速さの測定
+## Measuring cost and speed
 
-| 項目 | 暫定の目安 |
+| Item | Provisional guide |
 |---|---|
-| Runtimeだけの処理（モデルを除く） | 1イベントの99パーセンタイルが20ミリ秒以内 |
-| 起動と復元（1万イベント、スナップショットあり） | 2秒以内 |
-| 記録の大きさ | 1イベントの中央値が4KB以内 |
+| Processing by Runtime alone (excluding the model) | 99th percentile per event within 20 ms |
+| Startup and restore (10,000 events, with a snapshot) | Within 2 seconds |
+| Journal size | Median per event within 4 KB |
 
-実費は、1会話あたりと1日あたりで、入力、出力、再試行、内省に分けて報告します。
+Real cost is reported per conversation and per day, split into input, output, retries and reflection.
 
-## 失敗の扱い
+## Handling failures
 
-落ちたテストを飛ばしたり消したりしません。守れなかった目標は、数値と一緒に報告書へ残します。
+Failed tests are not skipped or deleted. Targets that were not met stay in the report together with the numbers.

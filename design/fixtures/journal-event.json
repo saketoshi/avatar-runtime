@@ -23,25 +23,25 @@
   },
   "invalid": [
     {
-      "why": "人格が自分で信頼の区分を作る",
+      "why": "the personality makes its own trust category",
       "change": {
         "trust": "trusted"
       }
     },
     {
-      "why": "通し番号が0",
+      "why": "serial number is 0",
       "change": {
         "seq": 0
       }
     },
     {
-      "why": "知らないイベント",
+      "why": "unknown event",
       "change": {
         "type": "permission.granted"
       }
     },
     {
-      "why": "状態ハッシュのない遷移",
+      "why": "a transition without a state hash",
       "change": {
         "body": {
           "input_seq": 1,

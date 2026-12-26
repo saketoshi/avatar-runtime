@@ -54,31 +54,31 @@
   },
   "invalid": [
     {
-      "why": "予算なし",
+      "why": "no budget",
       "change": {
         "budget": null
       }
     },
     {
-      "why": "整数でない値",
+      "why": "a value that is not an integer",
       "change": {
         "stop_grace_ms": 0.5
       }
     },
     {
-      "why": "鍵を設定に入れる",
+      "why": "puts a key in the settings",
       "change": {
         "api_key": "x"
       }
     },
     {
-      "why": "勝手に端末へ通知",
+      "why": "notifies the device without permission",
       "change": {
         "notification": "push"
       }
     },
     {
-      "why": "連鎖の上限なし",
+      "why": "no limit on chain depth",
       "change": {
         "limits": {}
       }

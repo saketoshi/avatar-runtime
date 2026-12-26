@@ -1,92 +1,92 @@
-# 既存の実行基盤の比較（R0）
+# Comparison of existing runtimes (R0)
 
-- 調査日: 2026-12-26
-- 結論は [ADR-0001](../adr/0001-runtime-host.md) にあります。ここには根拠だけを置きます。
-- 確かめ方の区分: **実測**（このリポジトリのスクリプトで動かした）、**ソース**（該当コミットのコードや文書を読んだ）、**文書**（公式サイトの記述だけ）。
+- Survey date: 2026-12-26
+- The conclusion is in [ADR-0001](../adr/0001-runtime-host.md). Only the grounds are given here.
+- How things were checked: **Measured** (run with the scripts in this repository), **Source** (read the code or documents of the commit in question), **Docs** (statements on the official site only).
 
-## 計画書の前提から変わっていた点
+## Points that had changed from the plan's assumptions
 
-| 計画書の記述 | 確認できたこと | 区分 |
+| Statement in the plan | What we confirmed | How |
 |---|---|---|
-| Lettaを比較する | `letta-ai/letta` の main は案内ページだけになっている（`8816d3a`、2026-10-18）。旧サーバーは引退済みで、`AGENTS.md` が本番、試作、比較評価、研究、移植、フォークに使わないよう明記している | ソース |
-| sleep-time compute | 論文（[arXiv:2504.13171](https://arxiv.org/abs/2504.13171)）の再現用スクリプトで、組み込める部品ではない。最終更新は2025-04-30。手順は引退した `letta/letta` のDockerに依存している | ソース |
-| Lettaの現行コードは letta-code | 正しい。0.34.122（2026-12-25）。sleep-timeの機能は「dreaming / reflection」として、手元側の子エージェントに置き換わりつつある。サーバー側の機能も残る（[公式の説明](https://letta.com/blog/our-next-phase)、[記憶の文書](https://docs.letta.com/letta-code/memory/index.md)） | ソース、文書 |
+| Compare Letta | The main branch of `letta-ai/letta` is now only a pointer page (`8816d3a`, 2026-10-18). The old server is retired, and `AGENTS.md` states explicitly that it must not be used for production, prototypes, comparative evaluation, research, porting or forks | Source |
+| sleep-time compute | These are scripts to reproduce the paper ([arXiv:2504.13171](https://arxiv.org/abs/2504.13171)), not a component that can be embedded. Last updated 2025-04-30. The procedure depends on Docker for the retired `letta/letta` | Source |
+| Letta's current code is letta-code | Correct. 0.34.122 (2026-12-25). The sleep-time feature is being replaced by local sub-agents under the name "dreaming / reflection". The server-side feature also remains ([official explanation](https://letta.com/blog/our-next-phase), [memory documentation](https://docs.letta.com/letta-code/memory/index.md)) | Source, Docs |
 
-## 比較表
+## Comparison table
 
-必要な性質は計画書のR1からR3から取りました。「再生」は、モデルを呼び直さずに同じ状態を復元できることです。
+The required properties were taken from R1 to R3 in the plan. "Replay" means being able to restore the same state without calling the model again.
 
-| 候補 | 版とライセンス | 置き方 | 再生 | 予算と停止 | 権限の既定 | このプロジェクトでの扱い |
+| Candidate | Version and license | Placement | Replay | Budget and stopping | Default permissions | In this project |
 |---|---|---|---|---|---|---|
-| Letta Code | 0.34.122 / Apache-2.0 | CLI、Nodeプロセス | 会話の記録はJSONLで残るが、判断の再生機能は見つからない | 金額上限と最大ターン数がある | 非対話実行の既定は「すべて許可」。`standard` に変えられる（実測） | 採用しない。比較用の外部ホストとして候補に残す |
-| sleep-time compute | `ffdf662` / MIT | 研究用スクリプト | なし | なし | 該当なし | 考え方だけ参照する |
-| AIRI | 0.17.1、`6d53fda` / MIT | Web、デスクトップ | なし | ターンごとの判断回数（既定30） | レシピは持ち主の承認制。承認後は全ツールを使える | 表示と声の接続先にする |
-| LangGraph JS | 1.8.2 / MIT | ライブラリ | チェックポイント以降はモデルもAPIも**呼び直す**（[公式](https://docs.langchain.com/oss/javascript/langgraph/use-time-travel.md)） | 自分で作る | 自分で作る | 採用しない |
-| DBOS Transact TS | 5.9.0 / MIT | ライブラリとPostgreSQL | 完了した手順の結果を再利用する | キャンセルは次の手順の境目で効く。実行中の手順は、手順側が `cancelSignal` を見ない限り止まらない（[公式](https://docs.dbos.dev/typescript/tutorials/workflow-management.md)） | 対象外 | 今は採用しない。複数台で動かす段階の第一候補 |
-| Temporal TS | 1.28.0 / MIT（SDK） | 別のサーバーが要る | 決定的な再生（[公式](https://docs.temporal.io/develop/typescript/workflows/basics.md)） | 自分で作る | 対象外 | 今は採用しない |
-| Restate TS | SDK 1.19.1 / MIT、サーバーはBSL（[公式](https://docs.restate.dev/get-restate.md)） | 自分で置くなら別のサーバーが要る | 記録による再開 | 自分で作る | 対象外 | 今は採用しない |
+| Letta Code | 0.34.122 / Apache-2.0 | CLI, Node process | Conversations are kept as JSONL, but no feature for replaying decisions was found | Has a spending limit and a maximum number of turns | The default in non-interactive runs is "allow everything". Can be changed to `standard` (Measured) | Not adopted. Kept as a candidate external host for comparison |
+| sleep-time compute | `ffdf662` / MIT | Research scripts | None | None | Not applicable | Only the idea is referenced |
+| AIRI | 0.17.1, `6d53fda` / MIT | Web, desktop | None | Number of decisions per turn (default 30) | Recipes need the owner's approval. After approval all tools can be used | Where display and voice connect |
+| LangGraph JS | 1.8.2 / MIT | Library | From the checkpoint on, both models and APIs are **called again** ([official](https://docs.langchain.com/oss/javascript/langgraph/use-time-travel.md)) | Build it yourself | Build it yourself | Not adopted |
+| DBOS Transact TS | 5.9.0 / MIT | Library and PostgreSQL | Reuses the results of completed steps | Cancellation takes effect at the next step boundary. A running step does not stop unless it watches `cancelSignal` ([official](https://docs.dbos.dev/typescript/tutorials/workflow-management.md)) | Out of scope | Not adopted now. First candidate for the stage of running on several machines |
+| Temporal TS | 1.28.0 / MIT (SDK) | Needs a separate server | Deterministic replay ([official](https://docs.temporal.io/develop/typescript/workflows/basics.md)) | Build it yourself | Out of scope | Not adopted now |
+| Restate TS | SDK 1.19.1 / MIT, server is BSL ([official](https://docs.restate.dev/get-restate.md)) | Needs a separate server if self-hosted | Resumes from a record | Build it yourself | Out of scope | Not adopted now |
 
-版と日付はnpmとPyPIの登録情報で確認しました。LangGraph、DBOS、Temporal、Restateは文書だけの確認で、動かしていません。
+Versions and dates were checked against npm and PyPI registry information. LangGraph, DBOS, Temporal and Restate were checked from documents only and not run.
 
-## Letta Codeを動かして分かったこと
+## What we learned by running Letta Code
 
-`research/spikes/letta-local.sh` で、外部のモデルの代わりに記録用の偽サーバーへつなぎ、実際に送られた内容を見ました。
+With `research/spikes/letta-local.sh` we connected it to a fake recording server in place of an external model and looked at what was actually sent.
 
-| 条件（すべて非対話実行） | システム指示の長さ（JSON文字数） | ツール数 | 混ざるもの |
+| Condition (all non-interactive) | Length of system instructions (JSON characters) | Tools | What gets mixed in |
 |---|---:|---:|---|
-| 新規、人格は `blank`、ほかは既定 | 27,573 | 25 | 既定の長い指示、「全ツール自動承認」の文 |
-| 独自の指示、ツールなし、人格の指定なし | 838 | 0 | 「コーディング助手」の記憶欄、「全ツール自動承認」の文 |
-| 独自の指示、ツールなし、`blank`、`--permission-mode standard` | 849 | 0 | 空の人格と利用者の記憶欄の説明、許可方式の通知 |
-| 独自の指示、`--ephemeral`（記憶なし）、`standard` | 5,492 | 0 | 同梱スキルの一覧と、それを取り消す通知、許可方式の通知 |
+| New, personality `blank`, otherwise default | 27,573 | 25 | The long default instructions, the text "all tools auto-approved" |
+| Own instructions, no tools, no personality specified | 838 | 0 | A memory block saying "coding assistant", the text "all tools auto-approved" |
+| Own instructions, no tools, `blank`, `--permission-mode standard` | 849 | 0 | Descriptions of the empty personality and user memory blocks, a notice of the permission mode |
+| Own instructions, `--ephemeral` (no memory), `standard` | 5,492 | 0 | A list of bundled skills and a notice cancelling it, a notice of the permission mode |
 
-- 手元だけで動き、OpenAI互換のモデルへつなげました。起動込みで約2秒でした。
-- **既定のままでは、余計な人格と「すべて許可」が入ります。設定で大部分は外せます。** 試した範囲では、許可方式の通知は毎回残りました。
-- したがって「混ざるから使えない」とは言えません。採用しない理由は、再生と予算の先取りが要件と合わないことです。
-- `src/backend/local/local-store.ts` は会話を `appendFileSync` で追記しています。同ファイルに `fsync` は見当たりませんでした。落ちた時の整合性は試していません。
+- It ran entirely locally and could connect to an OpenAI-compatible model. It took about 2 seconds including startup.
+- **With the defaults, an unwanted personality and "allow everything" come in. Settings can remove most of it.** In what we tried, the notice of the permission mode always remained.
+- So we cannot say "it is unusable because things get mixed in". The reason for not adopting it is that replay and reserving the budget in advance do not match the requirements.
+- `src/backend/local/local-store.ts` appends conversations with `appendFileSync`. We found no `fsync` in the same file. We did not test consistency after a crash.
 
-## AIRIを読んで分かったこと
+## What we learned by reading AIRI
 
-- `packages/server-runtime` のREADMEに「会話もモデル実行も持たない」とあり、認証済みの部品の間でイベントを中継する役です。
-- 会話の中核 `packages/core-agent` は `private: true` で、npmに公開されていません。使うにはフォークが要ります。
-- 記憶とレシピはブラウザのIndexedDBにあります（[ADR 2026-10-10](https://github.com/moeru-ai/airi/blob/main/docs/ai/adr/2026-10-10-skills-automations-and-memory.md)）。`packages/memory-pgvector` は接続するだけの空の実装でした。
-- 出来事を受けて「反応しない」も選べる `spark:notify` という仕組みがあります。「何もしない」を正式な選択肢にする設計は参考になります。
-- 接続には公開済みの `@proj-airi/server-sdk`（0.17.1、MIT）が使えそうです。接続は試していません。
+- The README of `packages/server-runtime` says it "holds neither conversations nor model execution"; it relays events between authenticated components.
+- The core of conversation, `packages/core-agent`, is `private: true` and not published on npm. Using it would require a fork.
+- Memory and recipes are in the browser's IndexedDB ([ADR 2026-10-10](https://github.com/moeru-ai/airi/blob/main/docs/ai/adr/2026-10-10-skills-automations-and-memory.md)). `packages/memory-pgvector` was an empty implementation that only connects.
+- There is a mechanism called `spark:notify` that can also choose "do not react" to an event. A design that makes "do nothing" a proper option is a useful reference.
+- The published `@proj-airi/server-sdk` (0.17.1, MIT) looks usable for connecting. We have not tried connecting.
 
-## 部品の候補
+## Candidate components
 
-| 用途 | 候補 | 確認したこと |
+| Use | Candidate | What we confirmed |
 |---|---|---|
-| 記録の保存 | `node:sqlite` | 公式は「1.2 リリース候補」（v24.15.0とv25.7.0から）。v22系は「1.1 開発中」のままで、22.24では実験的機能の警告が出る（実測） |
-| 記録の保存（代替） | better-sqlite3 13.2.0 / MIT | ネイティブ部品が要る。未実測 |
-| 形の検査 | Ajv 8.20.0 / MIT | avatar-forgeが同じ版を使っている |
-| 許可の判定 | Cedar 4.16.0（`@cedar-policy/cedar-wasm`）/ Apache-2.0 | 実測は下記 |
-| JSONの正規化 | canonicalize 5.1.0 / Apache-2.0 | ハッシュ用。未実測 |
+| Storing the journal | `node:sqlite` | Officially "1.2 release candidate" (from v24.15.0 and v25.7.0). The v22 line remains "1.1 in development", and 22.24 shows an experimental-feature warning (Measured) |
+| Storing the journal (alternative) | better-sqlite3 13.2.0 / MIT | Needs native components. Not measured |
+| Format checks | Ajv 8.20.0 / MIT | avatar-forge uses the same version |
+| Permission decisions | Cedar 4.16.0 (`@cedar-policy/cedar-wasm`) / Apache-2.0 | Measurements below |
+| JSON canonicalization | canonicalize 5.1.0 / Apache-2.0 | For hashing. Not measured |
 
-### SQLiteの実測
+### Measurements of SQLite
 
-`research/spikes/kill9.sh`。1イベント約1KBを、状態の更新と同じトランザクションで書きました（WAL、`synchronous=FULL`）。
+`research/spikes/kill9.sh`. Events of about 1 KB each were written in the same transaction as the state update (WAL, `synchronous=FULL`).
 
-- 書き込み時間: 中央値0.07ミリ秒、99パーセンタイル0.3から0.4ミリ秒（このクラウド環境での値）。
-- 書き込み中に `kill -9` を30回行い、イベント数と状態の食い違いは0回でした。
-- 電源断は再現していません。書き込みが速いので、ディスクが実際に同期しているかはこの環境では保証できません。
+- Write time: median 0.07 ms, 99th percentile 0.3 to 0.4 ms (values in this cloud environment).
+- `kill -9` was issued 30 times during writing, and the number of events and the state disagreed 0 times.
+- Power loss was not reproduced. Writes are fast, so this environment cannot guarantee that the disk really synchronizes.
 
-### Cedarの実測
+### Measurements of Cedar
 
-`research/spikes/cedar-fail-closed.cjs`。判定1回の中央値は0.2ミリ秒、99パーセンタイルは0.5ミリ秒でした。
+`research/spikes/cedar-fail-closed.cjs`. The median for one decision was 0.2 ms and the 99th percentile 0.5 ms.
 
-- 許可の規則がない操作は拒否、停止中と期限切れも拒否になりました。
-- **注意点**: 停止を表す値 `stopped` を渡し忘れると、「停止中は禁止」の規則がエラーになって無視され、結果が**許可**になりました。[公式仕様](https://docs.cedarpolicy.com/auth/authorization.html)どおりの動きです。このため、判定結果にエラーが1件でもあれば拒否する処理を必ず外側に置きます（[ADR-0003](../adr/0003-policy-and-budget.md)）。
-- Cedarは状態を持てないので、予算の残りや回数制限はRuntime側で管理します。
+- Operations without a permit rule were rejected, as were those while stopped or expired.
+- **Point to watch**: if you forget to pass `stopped`, the value expressing a stop, the rule "prohibited while stopped" errors and is ignored, and the result was **permit**. This follows the [official specification](https://docs.cedarpolicy.com/auth/authorization.html). For this reason we always place outside it a step that rejects if the decision contains even one error ([ADR-0003](../adr/0003-policy-and-budget.md)).
+- Cedar cannot hold state, so the remaining budget and count limits are managed by Runtime.
 
-## 安全性の先行研究
+## Prior work on safety
 
-- **CaMeL**（[arXiv:2503.18813](https://arxiv.org/abs/2503.18813)、プレプリント）: 信頼できる指示から作った制御の流れと、信頼できないデータを分ける。AgentDojoの課題の77%を解けた（防御なしは84%）。「モデルの外で守る」という本計画の方針と合います。
-- **記憶への毒入れ**（[arXiv:2601.05504](https://arxiv.org/abs/2601.05504)、プレプリント）: 本文8.2節の実験では、モデル（Gemini-2.0-Flash）に信頼度を採点させる防御が82件を受け入れ、すべてに満点を付け、そのうち54件が毒入りだった。各モデル1回ずつの実行なので、数値は一般化できないと本資料では判断しました（件数は別の担当役が全文と照合済み）。要旨には、正当な記憶が先にあると攻撃の効果が大きく下がるともあります。本設計では、信頼の区分をモデルに決めさせず、入力経路で決めます。
-- **代理権限の標準**: 土台はOAuthのトークン交換（RFC 8693）の `act` です。AIエージェント向けの拡張は個人提出の草案が複数ある段階で、[actor profile](https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-00) もIETFの承認を受けていません。今は草案を実装せず、`act` に写せる項目だけをそろえます。
+- **CaMeL** ([arXiv:2503.18813](https://arxiv.org/abs/2503.18813), preprint): separates control flow made from trusted instructions from untrusted data. It solved 77% of the AgentDojo tasks (84% without defense). This matches our policy of "protecting outside the model".
+- **Memory poisoning** ([arXiv:2601.05504](https://arxiv.org/abs/2601.05504), preprint): in the experiment in section 8.2, a defense that had a model (Gemini-2.0-Flash) score trust accepted 82 items and gave all of them full marks; 54 of them were poisoned. Each model was run once, so this document judged that the numbers cannot be generalized (the counts were checked against the full text by another role). The abstract also says that the attack's effect drops greatly when legitimate memories are already there. In our design, the model does not decide the trust category; the input path does.
+- **Standards for delegated authority**: the base is `act` in OAuth token exchange (RFC 8693). Extensions for AI agents are at the stage of several individual drafts, and the [actor profile](https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-00) is not endorsed by the IETF either. For now we implement no draft and only provide the fields that can map to `act`.
 
-## 確かめていないこと
+## What we have not checked
 
-- 実際のモデル（Claude、Ollamaなど）を使った動作、費用、応答時間。
-- LangGraph、DBOS、Temporal、Restateの実機での動作。
-- AIRIへの接続、Windowsとmacでの動作、ブラウザ内での保存。
-- 長期間の連続運転。
+- Operation, cost and response time with real models (Claude, Ollama and others).
+- Running LangGraph, DBOS, Temporal and Restate for real.
+- Connecting to AIRI, running on Windows and macOS, storage inside a browser.
+- Continuous operation over a long period.

@@ -1,7 +1,7 @@
 {
   "name": "avatar-runtime-spikes",
   "private": true,
-  "description": "R0の調査用スクリプト。製品コードではない。",
+  "description": "Research scripts for R0. Not product code.",
   "scripts": {
     "journal": "bash kill9.sh",
     "cedar": "node cedar-fail-closed.cjs",

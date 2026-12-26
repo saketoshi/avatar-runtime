@@ -1,4 +1,4 @@
-// 下書きのスキーマと規則が、見本を通し、悪い例を落とすかを確かめる。
+// Checks that the draft schemas and rules pass the samples and fail the bad examples.
 import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import Ajv from 'ajv/dist/2020.js'
@@ -14,8 +14,8 @@ addFormats(ajv)
 for (const file of readdirSync(new URL('fixtures/', root))) {
   const f = read('fixtures/' + file)
   const validate = ajv.compile(read('schemas/' + f.schema))
-  check(validate(f.valid), `${f.schema}: 見本を通す`)
-  for (const { why, change } of f.invalid) check(!validate({ ...f.valid, ...change }), `${f.schema}: 落とす（${why}）`)
+  check(validate(f.valid), `${f.schema}: passes the sample`)
+  for (const { why, change } of f.invalid) check(!validate({ ...f.valid, ...change }), `${f.schema}: fails (${why})`)
 }
 
 const cedar = createRequire(import.meta.url)('@cedar-policy/cedar-wasm/nodejs')
@@ -27,28 +27,28 @@ function decide(action, service, context) {
     principal: { type: 'Persona', id: 'a' }, action: { type: 'Action', id: action }, resource: { type: action === 'model.invoke' ? 'Provider' : 'Service', id: service },
     context, policies: { staticPolicies: policies }, entities: [],
   })
-  // エラーは必ず拒否にする（ADR-0003）
+  // Errors always mean rejection (ADR-0003)
   return r.type === 'success' && r.response.diagnostics.errors.length === 0 ? r.response.decision : 'deny'
 }
 const run = { control: 'running', now: 15, registered_provider: ent('Provider', 'mock') }
 const cases = [
-  ['発話は許可', 'allow', 'utterance', 'local', run],
-  ['登録したモデルの呼び出しは許可', 'allow', 'model.invoke', 'mock', run],
-  ['登録していないモデルは拒否', 'deny', 'model.invoke', 'other', run],
-  ['停止中のモデル呼び出しは拒否', 'deny', 'model.invoke', 'mock', { ...run, control: 'stopped' }],
-  ['別の人格の委任は使えない', 'deny', 'world.choose', 'mock-world', { ...run, delegation: { ...delegation, actor: ent('Persona', 'b') } }],
-  ['委任なしの選択は拒否', 'deny', 'world.choose', 'mock-world', run],
-  ['委任ありの選択は許可', 'allow', 'world.choose', 'mock-world', { ...run, delegation }],
-  ['手元で休むのは委任なしで許可', 'allow', 'rest', 'local', run],
-  ['Worldへ rest のまま送るのは拒否', 'deny', 'rest', 'mock-world', { ...run, delegation }],
-  ['別の相手は拒否', 'deny', 'world.choose', 'other', { ...run, delegation }],
-  ['委任にない操作は拒否', 'deny', 'mail.send', 'mock-world', { ...run, delegation }],
-  ['期限ちょうどは拒否', 'deny', 'world.choose', 'mock-world', { ...run, now: 20, delegation }],
-  ['開始前は拒否', 'deny', 'world.choose', 'mock-world', { ...run, now: 9, delegation }],
-  ['取り消し後は拒否', 'deny', 'world.choose', 'mock-world', { ...run, delegation: { ...delegation, active: false } }],
-  ['停止中は発話も拒否', 'deny', 'utterance', 'local', { ...run, control: 'stopped' }],
-  ['停止の値を渡し忘れたら拒否', 'deny', 'utterance', 'local', { now: 15, registered_provider: ent('Provider', 'mock') }],
+  ['speech is permitted', 'allow', 'utterance', 'local', run],
+  ['calling a registered model is permitted', 'allow', 'model.invoke', 'mock', run],
+  ['an unregistered model is denied', 'deny', 'model.invoke', 'other', run],
+  ['a model call while stopped is denied', 'deny', 'model.invoke', 'mock', { ...run, control: 'stopped' }],
+  ['another personality\'s delegation cannot be used', 'deny', 'world.choose', 'mock-world', { ...run, delegation: { ...delegation, actor: ent('Persona', 'b') } }],
+  ['a choice without delegation is denied', 'deny', 'world.choose', 'mock-world', run],
+  ['a choice with delegation is permitted', 'allow', 'world.choose', 'mock-world', { ...run, delegation }],
+  ['resting locally is permitted without delegation', 'allow', 'rest', 'local', run],
+  ['sending rest as is to World is denied', 'deny', 'rest', 'mock-world', { ...run, delegation }],
+  ['a different party is denied', 'deny', 'world.choose', 'other', { ...run, delegation }],
+  ['an operation not in the delegation is denied', 'deny', 'mail.send', 'mock-world', { ...run, delegation }],
+  ['exactly at expiry is denied', 'deny', 'world.choose', 'mock-world', { ...run, now: 20, delegation }],
+  ['before the start is denied', 'deny', 'world.choose', 'mock-world', { ...run, now: 9, delegation }],
+  ['after revocation is denied', 'deny', 'world.choose', 'mock-world', { ...run, delegation: { ...delegation, active: false } }],
+  ['speech too is denied while stopped', 'deny', 'utterance', 'local', { ...run, control: 'stopped' }],
+  ['forgetting to pass the stop value is denied', 'deny', 'utterance', 'local', { now: 15, registered_provider: ent('Provider', 'mock') }],
 ]
 for (const [name, want, ...args] of cases) check(decide(...args) === want, `base.cedar: ${name}`)
-console.log(failed ? `${failed}件失敗` : 'すべて期待どおり')
+console.log(failed ? `${failed} failed` : 'all as expected')
 process.exit(failed ? 1 : 0)

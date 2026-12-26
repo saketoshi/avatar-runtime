@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/saketoshi/avatar-runtime/design/schemas/delegation.schema.json",
-  "title": "人が発行する委任",
-  "$comment": "下書き。契約としては未確定。",
+  "title": "Delegation issued by a person",
+  "$comment": "Draft. Not final as a contract.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -42,7 +42,7 @@
         "persona_id": {
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
-          "description": "Genomeの individual_id と同じ値"
+          "description": "Same value as Genome's individual_id"
         },
         "run_id": {
           "type": "string",

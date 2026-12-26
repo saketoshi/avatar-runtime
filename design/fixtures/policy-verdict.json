@@ -15,14 +15,14 @@
   },
   "invalid": [
     {
-      "why": "判定エラーがあるのに許可",
+      "why": "permits despite a decision error",
       "change": {
         "decision": "allow",
         "stage": "recheck"
       }
     },
     {
-      "why": "理由のない拒否",
+      "why": "a rejection without a reason",
       "change": {
         "reason_codes": []
       }
