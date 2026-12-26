@@ -1,38 +1,38 @@
-# ADR-0004: 自発的な活動は、起きる仕組みと動機を分ける
+# ADR-0004: Spontaneous activity separates the waking mechanism from motivation
 
-- 状態: 提案（2026-12-26）。R2の範囲。
+- Status: proposed (2026-12-26). Scope of R2.
 
-## 決定
+## Decision
 
-**いつ起こすか**はRuntime、**起きて何をしたいか**はGenomeが決める。
+Runtime decides **when to wake it**; Genome decides **what it wants to do once awake**.
 
 ```text
-起床の理由（予定、環境の出来事、持ち主の話しかけ、休息の終わり）
-  → Runtimeが起床の予算と静かな時間を確認
-  → Genomeが状態を見て候補を返す（何もしない、を必ず含む）
-  → 許可の門
-  → 結果を記録し、次に起きる時刻を1つだけ予約
+Reason for waking (schedule, event in the environment, the owner speaking to it, end of rest)
+  -> Runtime checks the wake budget and quiet hours
+  -> Genome looks at the state and returns candidates (always including doing nothing)
+  -> Permission gate
+  -> Record the result and reserve just one next wake time
 ```
 
-- Genomeは次に起きたい時刻を希望できるが、Runtimeが最短間隔と1日の回数で切り詰める。
-- モデルを呼ばずに終わる起床を普通のこととする。候補の点数付けが規則だけで済むなら呼ばない。
-- 予約は1体につき1つで、記録と同じDBに残す。再起動中に過ぎた予約は、溜まった回数分ではなく1回にまとめる。
-- 起床の連鎖（自分の行動が次の出来事を起こすもの）には深さの上限を置く。
+- Genome can wish for the next time to wake, but Runtime trims it by the minimum interval and the number of times per day.
+- A wake that ends without calling the model is treated as normal. If scoring the candidates can be done by rules alone, the model is not called.
+- There is one reservation per avatar, kept in the same DB as the journal. Reservations that passed during a restart are coalesced into one, not repeated for each that accumulated.
+- Chains of waking (where its own action causes the next event) have a depth limit.
 
-## 状態
+## States
 
-`stopped`（停止）、`paused`（一時停止）、`sleeping`（次の予約待ち）、`awake`（処理中）、`reflecting`（内省中）。`stopped` と `paused` は人だけが解除できる。変わるたびに `life.changed` を記録する。予算が尽きたら `sleeping` に移り、理由を残す。
+`stopped`, `paused`, `sleeping` (waiting for the next reservation), `awake` (processing), `reflecting`. Only a person can release `stopped` and `paused`. `life.changed` is recorded at every change. When the budget runs out it moves to `sleeping` and the reason is kept.
 
-## 内省と日記
+## Reflection and diary
 
-- 内省の回数、読むイベントの範囲、出力の長さに上限を置く。内省が内省を呼ぶことはできない。
-- 内省が返すのは変更の**案**だけ。採否の規則はGenomeが持ち、Runtimeは根拠のイベントidが実在するかだけを確かめる。
-- 日記の各文には根拠のイベントidを付ける。根拠のない出来事は「創作」と表示する。
+- There are limits on the number of reflections, the range of events read and the length of output. Reflection cannot call reflection.
+- Reflection returns only **proposed** changes. Genome holds the rules for accepting them, and Runtime checks only whether the ids of the evidence events exist.
+- Each sentence in the diary carries the ids of its evidence events. Events without evidence are shown as "fiction".
 
-## 知らせ方
+## How it gets in touch
 
-自発的に話したいことができても、既定では画面の受信箱に置くだけにする。端末の通知は、持ち主が回数と時間帯を決めて許可した時だけ送る。この設定項目はR2の後半で加え、それまでは選べない。
+Even when it spontaneously has something to say, by default it is only placed in the inbox on the screen. Device notifications are sent only when the owner has permitted them, deciding the frequency and hours. This setting is added in the second half of R2 and cannot be selected until then.
 
-## 測ること
+## What to measure
 
-起床回数、モデルを呼ばなかった割合、何もしなかった割合、1日の費用、切り詰めた希望の数。何もしないことを失敗と数えない。
+Number of wakes, share in which the model was not called, share in which nothing was done, cost per day, number of wishes trimmed. Doing nothing is not counted as a failure.

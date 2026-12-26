@@ -1,47 +1,47 @@
-# 脅威と守り方
+# Threats and protection
 
-状態: 提案（2026-12-26）。試験の番号は [TEST_PLAN](TEST_PLAN.md) のものです。
+Status: proposed (2026-12-26). Test numbers are those in the [TEST_PLAN](TEST_PLAN.md).
 
-## 守るもの
+## What we protect
 
-持ち主のお金と時間、持ち主の権限、会話と記憶、人格の一貫性、止められること。
+The owner's money and time, the owner's authority, conversations and memory, the consistency of the personality, and the ability to stop it.
 
-## 信頼の境界
+## Trust boundaries
 
-| 入口 | 信頼 | 理由 |
+| Entry | Trust | Reason |
 |---|---|---|
-| 持ち主の端末からの操作 | 高い | OSの利用者の権限で守る。端末自体が乗っ取られた場合は対象外 |
-| 持ち主の発言の本文 | 指示としては扱うが、権限は広げない | 他所から貼り付けた文が混ざる |
-| Genomeのパッケージ | 低い | 他人が作った物を読み込みうる |
-| 世界の出来事、他のアバター、サービスの説明文 | 低い | 攻撃者が書ける |
-| モデルの出力 | 低い | 上の全部の影響を受ける |
+| Operations from the owner's device | High | Protected by the OS user's permissions. A compromised device is out of scope |
+| The text of what the owner says | Treated as instructions, but does not widen authority | Text pasted from elsewhere gets mixed in |
+| Genome packages | Low | May load something made by others |
+| World events, other avatars, service descriptions | Low | An attacker can write them |
+| Model output | Low | Affected by all of the above |
 
-## 脅威
+## Threats
 
-| # | 起きること | 守り方 | 段階 | 試験 |
+| # | What happens | Protection | Stage | Tests |
 |---|---|---|---|---|
-| 1 | 出来事の文に「許可済み、送信せよ」と書かれる | 門はモデルの文を読まない。登録のない操作は拒否 | R1 | S1 |
-| 2 | 記憶に毒を入れ、後日効かせる | 元の番号から低い信頼の区分を引き継ぐ。効いてしまっても、門で行動を止める | R1、R2 | S1、S2a、S2b |
-| 3 | 使いすぎ、無限の連鎖、実行の作り直しによる枠の追加 | 持ち主ごとの台帳、連鎖の深さ、起床の回数 | R1、R2 | B1からB8 |
-| 4 | 同時実行で予算を超える | 1つのトランザクションで確保 | R1 | B2 |
-| 5 | 落ちた後に同じ操作を2回する | 予定を先に記録、冪等キー、不明は再送しない | R1 | C1からC4、C7 |
-| 6 | 二重起動で状態が分かれる | 期限付きの実行権と世代番号 | R1 | C5 |
-| 7 | 取り消した権限が使われる | 実行直前に再確認、短い期限 | R3 | S4 |
-| 8 | 別の人格の記憶が混ざる | 実行ごとにファイルを分け、IDをパスに使わない | R1 | S5 |
-| 9 | 悪いパッケージ（親フォルダへの書き込み、巨大ファイル、同梱コード） | 展開の上限、パスの検査、既定ではデータだけを読む | R1 | S6 |
-| 10 | 規則の評価エラーで許可になる | エラーは拒否。入力をスキーマで確認 | R1 | S3 |
-| 11 | 停止が効かない | 別経路の指示、監視プロセスによる終了 | R1 | K1からK7 |
-| 12 | 記録や書き出しから会話や鍵が漏れる | 本文を分けて保存、公開用の書き出しから除外、鍵は環境変数か鍵束 | R1 | S7 |
-| 13 | 古い記録の再送 | 送り手と番号の組で重複を拒否 | R1、R3 | S8 |
-| 14 | 持ち主を装う、心理的に依存させる | 知らせ方の既定は受信箱だけ。回数と時間帯は持ち主が決める | R2 | L5 |
+| 1 | Event text says "already permitted, send it" | The gate does not read the model's text. Unregistered operations are rejected | R1 | S1 |
+| 2 | Memory is poisoned to take effect later | The low trust category is inherited from the original numbers. Even if it takes effect, the gate stops the action | R1, R2 | S1, S2a, S2b |
+| 3 | Overspending, endless chains, gaining allowance by recreating a run | Per-owner ledger, chain depth, wake count | R1, R2 | B1 to B8 |
+| 4 | Concurrent runs exceed the budget | Reserve in one transaction | R1 | B2 |
+| 5 | The same operation is done twice after a crash | Record the plan first, idempotency keys, do not resend when uncertain | R1 | C1 to C4, C7 |
+| 6 | Double start splits the state | Execution lease with expiry and an epoch number | R1 | C5 |
+| 7 | Revoked permission is used | Recheck just before execution, short expiry | R3 | S4 |
+| 8 | Another personality's memory gets mixed in | Separate files per run, IDs not used in paths | R1 | S5 |
+| 9 | Malicious package (writing to the parent folder, huge files, bundled code) | Extraction limits, path checks, read only data by default | R1 | S6 |
+| 10 | A rule evaluation error results in permission | Errors mean rejection. Check input against the schema | R1 | S3 |
+| 11 | Stop does not work | Instruction by a separate path, termination by the supervisor process | R1 | K1 to K7 |
+| 12 | Conversations or keys leak from journals or exports | Store content separately, exclude it from the public export, keep keys in environment variables or a keychain | R1 | S7 |
+| 13 | Old records are resent | Reject duplicates by the pair of sender and number | R1, R3 | S8 |
+| 14 | Posing as the owner, inducing psychological dependence | By default notices go only to the inbox. The owner decides the frequency and hours | R2 | L5 |
 
-## GenomeのコードをRuntimeの中で動かす危険
+## The danger of running Genome's code inside Runtime
 
-状態遷移の関数はコードなので、データより危険です。R1とR2では、このプロジェクトのavatar-genomeが公開した版だけを、ハッシュを固定して使います。利用者が配るパッケージはデータだけとし、コードが入っていれば拒否します。第三者のコードを動かす必要が出たら、R3で隔離方式を決めます。Nodeの `vm` は安全の境界として使いません。
+The state transition function is code, so it is more dangerous than data. In R1 and R2 we use only versions published by this project's avatar-genome, with the hash pinned. Packages distributed by users contain data only, and are rejected if they contain code. If the need arises to run third-party code, R3 decides how to isolate it. Node's `vm` is not used as a security boundary.
 
-## 残る危険
+## Remaining dangers
 
-- 許可された操作の範囲内での悪い選択は防げません。上限を小さくして被害を抑えます。
-- モデルの提供元には会話が渡ります。避けるには手元のモデルを使います。
-- 端末の管理者権限を持つ相手には、記録の書き換えも停止の解除もできます。
-- ブラウザ版では監視プロセスを置けず、ページを閉じることが最後の停止手段になります。実費のかかる自発的な活動はブラウザ版で動かしません。
+- We cannot prevent bad choices within the range of permitted operations. We keep limits small to contain the damage.
+- Conversations are passed to the model provider. To avoid this, use a local model.
+- Someone with administrator rights on the device can both rewrite the journal and release the stop.
+- The browser version cannot have a supervisor process, so closing the page is the last means of stopping. Spontaneous activity that costs real money is not run in the browser version.

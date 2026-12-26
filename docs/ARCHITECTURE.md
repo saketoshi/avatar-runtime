@@ -1,96 +1,96 @@
-# 設計（R1からR3）
+# Design (R1 to R3)
 
-状態: 提案（2026-12-26）。実装はまだありません。決めた理由は [ADR](adr/) を見てください。
+Status: proposed (2026-12-26). There is no implementation yet. For the reasons behind decisions, see the [ADRs](adr/).
 
-## 全体
+## Overview
 
 ```mermaid
 flowchart LR
-  IN[持ち主の発言 / Worldの出来事 / 時計] --> Q[受付]
-  Q --> K[中核ループ]
-  K <-->|状態とイベントを渡し、新しい状態と「してほしいこと」を受け取る| G[Genome 純粋関数]
-  K --> GATE[許可の門: 停止 / 形 / 委任 / Cedar / 予算]
-  GATE --> P[モデル接続]
-  GATE --> A[操作の実行 R3まで模擬だけ]
+  IN[Owner speaks / World events / clock] --> Q[Intake]
+  Q --> K[Core loop]
+  K <-->|passes state and event; receives new state and what it wants done| G[Genome pure function]
+  K --> GATE[Permission gate: stop / format / delegation / Cedar / budget]
+  GATE --> P[Model connection]
+  GATE --> A[Carry out operations, mock only until R3]
   P --> J
   A --> J
-  K --> J[(記録 SQLite)]
-  J --> S[状態の写し]
-  GATE <--> L[(持ち主の台帳 予算・委任)]
-  STOP[停止の指示 別経路] --> GATE
-  STOP --> W[監視プロセス]
-  W -. 猶予後に終了 .-> K
-  K --> OUT[発話・表情・日記: CLI / AIRI / avatar-view]
+  K --> J[(Journal SQLite)]
+  J --> S[Copy of state]
+  GATE <--> L[(Owner ledger: budget, delegation)]
+  STOP[Stop instruction, separate path] --> GATE
+  STOP --> W[Supervisor process]
+  W -. terminates after grace period .-> K
+  K --> OUT[Speech, expression, diary: CLI / AIRI / avatar-view]
 ```
 
-## 部品と責務
+## Components and responsibilities
 
-| 部品 | 責務 | 持たないもの |
+| Component | Responsibility | What it does not have |
 |---|---|---|
-| `kernel` | イベントを1つずつ処理する、再生する。Node固有の機能に依存しない | 人格の規則、時刻の直接取得 |
-| `store` | 記録、台帳、実行権、停止ファイルの保存 | 意味の解釈 |
-| `gate` | 許可、予算、停止の強制 | 人格の都合による例外 |
-| `providers` | モデルごとの差を吸収する | 再試行の判断 |
-| `actions` | 登録済みの操作の実行。R1とR2は模擬だけ | 任意のコードの実行 |
-| `scheduler` | 起床の時刻、間隔、回数（R2） | 動機 |
-| `supervisor` | 本体の生存確認、強制終了、中止の知らせ | モデルへの接続 |
-| `cli` | 作成、実行、停止、再生、調査 | 業務の規則 |
+| `kernel` | Processes events one at a time; replays. Does not depend on Node-specific features | Personality rules, reading the time directly |
+| `store` | Stores the journal, ledger, execution lease and stop file | Interpretation of meaning |
+| `gate` | Enforces permission, budget and stopping | Exceptions for the personality's convenience |
+| `providers` | Absorbs differences between models | Deciding on retries |
+| `actions` | Carries out registered operations. Mock only in R1 and R2 | Running arbitrary code |
+| `scheduler` | Time, interval and number of wakes (R2) | Motivation |
+| `supervisor` | Checks that the main process is alive, terminates it by force, sends cancellation notices | Connections to models |
+| `cli` | Create, run, stop, replay, inspect | Business rules |
 
-最初は1つのパッケージの中のフォルダとして作り、分けて公開しません。
+At first these are folders inside one package and are not published separately.
 
-## Genomeとの接続
+## Connection to Genome
 
-正本はavatar-genomeの[契約案 draft-0](https://github.com/saketoshi/avatar-genome/pull/1)（未確定）です。Runtimeはその型を写さず、固定した版を読み込んで検査します。
+The authority is avatar-genome's [contract draft draft-0](https://github.com/saketoshi/avatar-genome/pull/1) (not final). Runtime does not copy those types; it loads a pinned version and checks against it.
 
 ```text
 step(individual, input, seed, now) -> { individual, effects[] }
 ```
 
-| draft-0の `effect.kind` | Runtimeの扱い |
+| `effect.kind` in draft-0 | How Runtime handles it |
 |---|---|
-| `model_request` | 操作 `model.invoke` として門へ。答えは `event_type: "model_result"` のイベントで返す |
-| `proposal` | 下の「提案を操作に直す」に従って門へ。結果は `outcome` で返し、拒否は `status: "denied"` |
-| `wake_at` | 次の起床の希望。間隔と回数で切り詰める |
-| `no_op` | 記録だけ |
+| `model_request` | To the gate as the operation `model.invoke`. The answer is returned as an event with `event_type: "model_result"` |
+| `proposal` | To the gate, following "Turning a proposal into an operation" below. The result is returned as an `outcome`, and a rejection as `status: "denied"` |
+| `wake_at` | A wish for the next wake. Trimmed by interval and count |
+| `no_op` | Recorded only |
 
-- `seed` は、実行の種と入力の番号から作ります。`now` は入力に付いた `sim_time` で、世界の開始からの秒数（整数）です。実時刻の `recorded_at` はRuntimeが付けます。どちらも `step.applied` に残します。
-- 判定は `effect_id` に結び付けます。モデル呼び出しには `proposal_id` がないためです。提案なら `proposal_id` も併記します。
-- `step` には時間の上限を置き、別スレッドで動かします。
-- 人格の会話の返事も `proposal`（`kind: "utterance"`）として門を通します。
-- `model_request` の `source_event_ids` と `source_memory_ids` から、答えに付ける信頼の区分を決めます。
+- `seed` is made from the run's seed and the number of the input. `now` is the `sim_time` attached to the input, in seconds since the start of the world (integer). The real time `recorded_at` is attached by Runtime. Both are kept in `step.applied`.
+- Decisions are tied to `effect_id`, because model calls have no `proposal_id`. For proposals, `proposal_id` is written alongside.
+- `step` has a time limit and runs in a separate thread.
+- The personality's conversational replies also go through the gate as a `proposal` (`kind: "utterance"`).
+- The trust category attached to an answer is decided from `source_event_ids` and `source_memory_ids` of the `model_request`.
 
-### 提案を操作に直す
+### Turning a proposal into an operation
 
-| 選んだ候補 | 門に通す操作 | 相手 |
+| Chosen candidate | Operation passed to the gate | Target |
 |---|---|---|
-| きっかけのイベントでWorldが出した選択肢（`rest` と `no_op` も含む） | `kind` にかかわらず `world.choose` | その選択肢を出したWorld |
-| Worldの選択肢ではない `utterance`、`rest`、`no_op` | `kind` と同じ名前 | `local` |
-| どちらでもない | 拒否（`unknown_option`） | なし |
+| An option World offered in the triggering event (including `rest` and `no_op`) | `world.choose`, regardless of `kind` | The World that offered the option |
+| `utterance`, `rest`, `no_op` that is not one of World's options | The same name as `kind` | `local` |
+| Neither | Rejected (`unknown_option`) | None |
 
-- Worldの選択肢かどうかは、記録にあるイベントの `options` に同じ `option_id` があるかで決めます。`kind` が選択肢と違えば拒否します（`kind_mismatch`）。
-- Worldへの操作にはすべて委任が要ります。`rest` と `no_op` も届けないと、Worldは返答なし（失敗）として枠を閉じ、「何もしない」という選択が失敗に化けるためです。
-- 門で拒否したら、Worldへ `denied` とだけ知らせます（[ADR-0003](adr/0003-policy-and-budget.md)）。拒否の `outcome` はRuntimeが1つだけ作ってGenomeへ返し、同じ `proposal_id` でWorldから届く `denied` は記録だけにして二重に渡しません。
-- `kind` と `option_id` は、`effect.proposed` と `effect.planned` に残します。許可の判断には使いません。
+- Whether it is one of World's options is decided by whether the same `option_id` is in `options` of the event in the journal. If `kind` differs from the option, it is rejected (`kind_mismatch`).
+- Every operation toward World needs a delegation. If `rest` and `no_op` were not delivered either, World would close the slot as no reply (a failure), and the choice of "doing nothing" would turn into a failure.
+- When the gate rejects, World is told only `denied` ([ADR-0003](adr/0003-policy-and-budget.md)). Runtime makes just one `outcome` for the rejection and returns it to Genome; a `denied` arriving from World with the same `proposal_id` is only recorded and not passed on twice.
+- `kind` and `option_id` are kept in `effect.proposed` and `effect.planned`. They are not used for permission decisions.
 
-### 個体の番号
+### Numbers of individuals
 
-`run-manifest` と委任の `persona_id` は、Genomeの `individual_id` と同じ値です。違う値の `individual_id` を持つ入出力は拒否します。分岐した個体は新しい `individual_id` を持つので、元の個体の委任は使えません。
+`persona_id` in the `run-manifest` and in delegations has the same value as Genome's `individual_id`. Input and output with a different `individual_id` are rejected. A branched individual has a new `individual_id`, so it cannot use the original individual's delegation.
 
-外へ出す時は相手ごとの仮名に替えます。対応表はRuntimeが持ち主の台帳に置き、Genome、相手、公開用の書き出しには渡しません。
+When going outside, it is replaced with a pseudonym for each party. Runtime keeps the mapping in the owner's ledger and does not hand it to Genome, to the other party or to the public export.
 
-Genomeで未決定の点: 忘れる入力（`forget_request` の案）で、消した記憶から生まれた信念をどこまで戻すか。決まるまでは、実行ごと消す方法だけを用意します。
+Undecided on the Genome side: for the forget input (proposed as `forget_request`), how far to roll back beliefs that arose from a deleted memory. Until this is decided, we provide only deletion of a whole run.
 
-## 1つの入力の流れ
+## Flow of one input
 
-1. 形と大きさを確かめ、入力経路から信頼の区分を付け、重複を捨て、`input.accepted` を保存する。
-2. `step.started` を保存し、別スレッドで `step` を呼ぶ。
-3. 新しい状態、`step.applied`、`effect.proposed` を1つのトランザクションで保存する。
-4. それを1つずつ門に通し、送る。順番は[ADR-0002](adr/0002-event-journal-and-replay.md)の表に従う。
-5. 結果や拒否を新しい `input.accepted` として1へ戻す。連鎖の深さは上限まで（既定8、暫定）。
+1. Check the format and size, attach a trust category by input path, discard duplicates, and save `input.accepted`.
+2. Save `step.started` and call `step` in a separate thread.
+3. Save the new state, `step.applied` and `effect.proposed` in one transaction.
+4. Pass them through the gate one at a time and send. The order follows the table in [ADR-0002](adr/0002-event-journal-and-replay.md).
+5. Return results and rejections to 1 as a new `input.accepted`. The depth of the chain goes up to the limit (default 8, provisional).
 
-## 保存の形
+## Form of storage
 
-実行ごとの記録 `runs/<内部番号>/journal.db`:
+The journal per run, `runs/<internal number>/journal.db`:
 
 ```sql
 CREATE TABLE event (
@@ -108,7 +108,7 @@ CREATE TABLE wake     (id INTEGER PRIMARY KEY CHECK (id = 1), due_at TEXT, reaso
 CREATE TABLE lease    (id INTEGER PRIMARY KEY CHECK (id = 1), epoch INTEGER NOT NULL, holder TEXT, expires_at TEXT);
 ```
 
-持ち主ごとの台帳 `owner/ledger.db`:
+The ledger per owner, `owner/ledger.db`:
 
 ```sql
 CREATE TABLE budget (scope TEXT, unit TEXT, period TEXT, used INTEGER NOT NULL, reserved INTEGER NOT NULL, cap INTEGER NOT NULL,
@@ -120,24 +120,24 @@ CREATE TABLE pseudonym (individual_id TEXT, audience TEXT, pseudonym TEXT NOT NU
 CREATE TABLE journal_head (run_id TEXT PRIMARY KEY, seq INTEGER NOT NULL, hash TEXT NOT NULL);
 ```
 
-停止の指示 `runs/<内部番号>/control.json` は、どちらのDBとも別のファイルです。一時ファイルに書いてから置き換えます。
+The stop instruction, `runs/<internal number>/control.json`, is a file separate from both DBs. It is written to a temporary file and then swapped in.
 
-- `scope` は、持ち主全体、実行、委任のどれかです。1つの確保で該当する枠すべてを同時に増やし、1つでも超えたら全部やめます。
-- `effect.status` は `proposed → denied | planned → succeeded | failed | uncertain` です。
-- 既定の置き場所は利用者のデータフォルダで、リポジトリの中ではありません。
+- `scope` is one of the owner as a whole, a run, or a delegation. One reservation raises all the applicable allowances at the same time, and if even one is exceeded, all of it is abandoned.
+- `effect.status` is `proposed → denied | planned → succeeded | failed | uncertain`.
+- The default location is the user's data folder, not inside the repository.
 
-## 外部とのやり取り（R3以降）
+## Exchanges with the outside (R3 and later)
 
-[avatar-protocolの草案](https://github.com/saketoshi/avatar-protocol/pull/1)（未承認）に合わせます。
+These follow the [avatar-protocol draft](https://github.com/saketoshi/avatar-protocol/pull/1) (not approved).
 
-- 停止の後に送る中止の知らせは、監視プロセスの専用の経路から出します。
-- 重複の判定は「認証済みの送り手」と `messageId` の組で行い、そこから `event_id` を作ります。同じ番号で内容が違えば拒否します。
-- サービスの `maxAmount` を開始前に確保し、`maxSeconds` で自分から打ち切ります。金額の文字列は、単位ごとに決めた桁の整数へ直し、割り切れなければ拒否します。模擬の通貨と実費は別の予算にします。
-- 主催者の結果の記録は、形を検査したうえで信頼の区分 `environment` として取り込みます。
-- 請求額が確保した `maxAmount` を超えるか、単位が違う場合は、届いた事実だけを記録し、精算せずに確保したままにします。その相手への以後の送信を止め、持ち主の受信箱に知らせます。再開は持ち主が決めます。
-- トークンは操作の実行部品だけが持ち、イベント、状態、モデルへの入力には入れません。
+- Cancellation notices sent after a stop go out by a path dedicated to the supervisor process.
+- Duplicates are decided by the pair of "authenticated sender" and `messageId`, from which `event_id` is made. If the content differs for the same number, it is rejected.
+- A service's `maxAmount` is reserved before starting, and we cut off by ourselves at `maxSeconds`. The amount string is converted to an integer with the number of digits set for each unit, and rejected if it does not divide evenly. Mock currency and real cost are separate budgets.
+- The organizer's record of a result is taken in with the trust category `environment` after its format is checked.
+- If the charge exceeds the reserved `maxAmount` or the unit differs, only the facts that arrived are recorded, and the reservation is kept without settling. Further sending to that party is stopped and the owner's inbox is told. The owner decides whether to resume.
+- Only the component that carries out operations holds tokens; they are not put in events, state or model input.
 
-## モデル接続
+## Model connection
 
 ```ts
 interface Provider {
@@ -148,24 +148,24 @@ interface Provider {
 }
 ```
 
-`ModelResult` には、本文、終了理由、実際に応答したモデル名、トークン数、実額（不明なら `null`）、所要時間を入れます。
+`ModelResult` holds the content, finish reason, name of the model that actually responded, token counts, actual amount (`null` if unknown) and time taken.
 
-| 接続先 | 段階 | 備考 |
+| Connection | Stage | Note |
 |---|---|---|
-| `mock` | R1 | 台本どおりに答える。遅延、失敗、不正な形、途中切断も台本で起こせる |
-| `anthropic` | R1の最後 | 公式SDK。自動再試行を切る |
-| `openai-compatible` | R1の最後 | Ollamaやllama.cppなど手元のモデル。料金0を明示する |
+| `mock` | R1 | Answers according to a script. Delays, failures, invalid formats and disconnections partway can also be scripted |
+| `anthropic` | End of R1 | Official SDK. Automatic retries off |
+| `openai-compatible` | End of R1 | Local models such as Ollama and llama.cpp. State the price 0 explicitly |
 
-実モデルのテストは、鍵と上限額を指定した時だけ動きます。自動テストでは呼びません。
+Tests with real models run only when a key and a spending limit are specified. Automated tests do not call them.
 
-モデルを替えると `provider.changed` を記録し、状態はそのまま続けます。モデル固有の思考の記録は引き継ぎません。
+Changing the model records `provider.changed`, and the state continues as it is. Model-specific records of thinking are not carried over.
 
-## コマンド
+## Commands
 
 ```text
 avatar-runtime init <genome-dir> --run <name>
 avatar-runtime run <name> [--provider mock|anthropic|openai-compatible] [--max-usd 0.50] [--until <time>]
-avatar-runtime send <name> "こんにちは"
+avatar-runtime send <name> "Hello"
 avatar-runtime pause|resume|stop <name>
 avatar-runtime approve <name> <effect-id>
 avatar-runtime skip-input <name> <seq>
@@ -174,18 +174,18 @@ avatar-runtime inspect <name> [--costs] [--uncertain]
 avatar-runtime export <name> --public|--private
 ```
 
-`export --public` には会話、記憶、鍵、委任を入れません。
+`export --public` does not include conversations, memory, keys or delegations.
 
-## 他のリポジトリとの境界
+## Boundaries with other repositories
 
-| 相手 | 受け取る | 渡す | 決まっていないこと |
+| Party | Receives | Hands over | Undecided |
 |---|---|---|---|
-| Genome | パッケージ、`step`、型のスキーマ | イベントと結果、拒否の理由 | 忘れる処理の範囲、実装言語 |
-| Forge | 外見と声の設定（中身は読まない） | 発話、表情、ジェスチャーの指示 | 表情名の対応表 |
-| World | 出来事、選択肢、行動の結果 | 許可済みの行動、`action_id` | なし。[Worldの設計案](https://github.com/saketoshi/avatar-world/pull/1)（未承認）どおり、Worldが模擬の時刻を持ち、Runtimeは実時刻を記録に付ける。返答の時間切れはRuntimeが判断して知らせる |
-| Protocol | 外部とのやり取りの形 | 記録から作る体験の証明 | 署名の方式 |
-| Market | 模擬の予算と領収 | 許可済みの選択 | 模擬の通貨と実費の予算は別の単位にする |
+| Genome | Package, `step`, type schemas | Events and results, reasons for rejection | Scope of forgetting, implementation language |
+| Forge | Settings for looks and voice (contents are not read) | Instructions for speech, expression and gestures | Mapping table of expression names |
+| World | Events, options, results of actions | Permitted actions, `action_id` | None. As in [World's design draft](https://github.com/saketoshi/avatar-world/pull/1) (not approved), World holds simulated time and Runtime attaches real time to the journal. Runtime judges and reports reply timeouts |
+| Protocol | Format of exchanges with the outside | Proof of experience made from the journal | Signature method |
+| Market | Mock budget and receipts | Permitted choices | Budgets for mock currency and real cost are separate units |
 
-## 下書きのスキーマ
+## Draft schemas
 
-Runtimeが持つ形だけを [`design/schemas`](../design/schemas) に置きました。`research/spikes/check-schemas.mjs` が、見本と悪い例の両方で確かめます。
+Only the formats that Runtime owns are in [`design/schemas`](../design/schemas). `research/spikes/check-schemas.mjs` checks them with both samples and bad examples.

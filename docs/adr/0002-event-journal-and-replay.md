@@ -1,78 +1,78 @@
-# ADR-0002: すべてをイベントとして記録し、再生の範囲を決める
+# ADR-0002: Record everything as events, and define the scope of replay
 
-- 状態: 提案（2026-12-26）。独立レビューの指摘を反映済み。
+- Status: proposed (2026-12-26). Findings of an independent review are reflected.
 
-## 決定
+## Decision
 
-1. 正本は追記だけの記録（journal）。状態は記録から計算した結果で、スナップショットは速く読むための写しにすぎない。
-2. 1つの実行につき、書き手は常に1つ。
-3. Genomeの状態遷移は純粋関数として呼ぶ。時計、乱数、モデル、通信に触れない。必要なことは「してほしいこと」（effect）として返し、Runtimeが実行して結果を入力として返す。
-4. モデルの出力は必ず記録する。再生ではその記録を使い、モデルを呼ばない。
+1. The authority is an append-only journal. The state is the result computed from the journal, and a snapshot is only a copy for fast reading.
+2. There is always exactly one writer per run.
+3. Genome's state transition is called as a pure function. It does not touch the clock, random numbers, models or communication. What it needs is returned as "what it wants done" (effect); Runtime carries it out and returns the result as input.
+4. Model output is always recorded. Replay uses that record and does not call the model.
 
-## 入力を失わない
+## Not losing input
 
-入力は、遷移を呼ぶ**前**に `input.accepted` として保存する。続いて試行回数を含む `step.started` を保存し、遷移を呼ぶ。成功したら `step.applied`、新しい状態、`effect.proposed` を1つのトランザクションで保存する。途中で落ちたら、`input.accepted` のうち未処理の最初のものから再開する。
+Input is saved as `input.accepted` **before** the transition is called. Then `step.started`, including the attempt count, is saved, and the transition is called. If it succeeds, `step.applied`, the new state and `effect.proposed` are saved in one transaction. After a crash partway, we resume from the first unprocessed `input.accepted`.
 
-`step.applied` には、入力の番号、渡した種と時刻、結果の状態ハッシュを必ず入れる。再生はこの値と比べる。
+`step.applied` always includes the number of the input, the seed and time that were passed, and the resulting state hash. Replay compares against these values.
 
-遷移を呼ぶのは `input.accepted` だけで、番号順に1つずつ処理する。ほかのイベントは記録であり、遷移を呼ばない。モデルの答え、行動の結果、拒否も、`input.accepted` として入れ直してからGenomeに渡す。
+Only `input.accepted` calls the transition, and it is processed one at a time in numerical order. Other events are records and do not call the transition. Model answers, results of actions and rejections are also put back in as `input.accepted` before being passed to Genome.
 
-## 時間切れの扱い
+## Handling timeouts
 
-遷移は別スレッド（worker）で動かし、上限を超えたら終了させて `step.failed` を残す。上限の回数だけ失敗した入力は飛ばさず、実行を一時停止して人に知らせる。人が「この入力を飛ばす」と決めたら、それも記録する。
+The transition runs in a separate thread (worker); if it exceeds the limit it is terminated and `step.failed` is kept. An input that has failed the maximum number of times is not skipped; the run is paused and a person is told. If the person decides to "skip this input", that is recorded too.
 
-時間切れは機械の速さで変わるので、再生では `step.failed` を記録された事実として扱い、やり直さない。
+Timeouts vary with the speed of the machine, so replay treats `step.failed` as a recorded fact and does not redo it.
 
-## 再生の3つの種類
+## The three kinds of replay
 
-| 種類 | モデルを呼ぶか | 一致するはずのもの | 用途 |
+| Kind | Calls the model? | What should match | Use |
 |---|---|---|---|
-| `verify` | 呼ばない | すべての `step.applied` の状態ハッシュ | 整合性の確認、テスト |
-| `resume` | 未完了の分だけ | 落ちる直前までの状態 | 落ちた後の再開 |
-| `rerun` | 呼ぶ | 外から来た入力だけ | 別のモデルとの比較。結果は違ってよい |
+| `verify` | No | State hashes of every `step.applied` | Checking consistency, tests |
+| `resume` | Only for what is unfinished | The state up to just before the crash | Resuming after a crash |
+| `rerun` | Yes | Only input that came from outside | Comparison with another model. Results may differ |
 
-「同じ種なら同じ答え」は約束しない。実モデルの出力は、設定が同じでも変わりうるため、決定性は記録で得る。
+We do not promise "the same answer for the same seed". The output of a real model can change even with the same settings, so determinism comes from the record.
 
-`verify` の一致は、Genomeパッケージのハッシュ、契約と遷移の版、Runtimeの版、JavaScript実行環境のメジャー版がすべて同じ場合に約束する。違えば実行を拒否し、理由を出す。状態の数値は、Genomeの契約案に従い1/1000単位の整数とする。
+A match in `verify` is promised when the hash of the Genome package, the versions of the contract and transition, the version of Runtime, and the major version of the JavaScript environment are all the same. If any differs, it refuses to run and gives the reason. Numbers in the state are integers in units of 1/1000, following Genome's contract draft.
 
-## 作用と予算の記録
+## Recording effects and the budget
 
-予算は持ち主ごとの台帳（`ledger`）に置く。複数の実行で上限を共有するため、実行ごとの記録とは別のファイルになり、1つのトランザクションにまとめられない。そこで `effect_id` を共通の鍵にし、どの操作も2回行って同じ結果になるようにする。
+The budget is kept in a ledger (`ledger`) per owner. Because several runs share the limit, it is a separate file from each run's journal, and the two cannot be put in one transaction. So `effect_id` is the common key, and every operation gives the same result even if done twice.
 
-| 順 | すること | 直後に落ちた場合の再開 |
+| Order | What to do | Resuming if it crashed right after |
 |---|---|---|
-| 1 | 記録に `effect.proposed` | 門からやり直す |
-| 2 | 台帳に確保（`effect_id` で1回だけ） | 門からやり直す。確保は同じものを使い、増えない |
-| 3 | 記録に `effect.planned` | 下の表に従う |
-| 4 | 直前の再確認、送信 | 下の表に従う |
-| 5 | 記録に結果と、次の `input.accepted` | 台帳を精算する |
-| 6 | 台帳を精算（1回だけ） | すでに済み |
+| 1 | `effect.proposed` in the journal | Redo from the gate |
+| 2 | Reserve in the ledger (once only per `effect_id`) | Redo from the gate. The same reservation is used and does not increase |
+| 3 | `effect.planned` in the journal | Follow the table below |
+| 4 | Recheck just before, send | Follow the table below |
+| 5 | The result and the next `input.accepted` in the journal | Settle the ledger |
+| 6 | Settle the ledger (once only) | Already done |
 
-3の後の再確認で拒否になったら `effect.failed`（理由は `denied_at_recheck`）とし、確保を戻す。起動時には台帳と記録を突き合わせ、記録が `proposed` なら門へ、`planned` なら下の表へ、終わっていれば精算へ進む。精算は確保した時の日付の枠で行う。
+If the recheck after 3 rejects it, it becomes `effect.failed` (reason `denied_at_recheck`) and the reservation is returned. At startup the ledger and the journal are matched: if the journal says `proposed`, go to the gate; if `planned`, to the table below; if finished, to settling. Settling is done against the allowance for the date when it was reserved.
 
-`planned` のまま残っていた作用は「送ったかもしれない」。**どの場合も、停止、委任の期限と取り消し、実行権を確認し直してから**次のとおり扱う。拒否なら再送せず `effect.uncertain` とする。
+An effect left as `planned` "may have been sent". **In every case, recheck the stop, the expiry and revocation of the delegation, and the execution lease** before handling it as follows. If rejected, do not resend; make it `effect.uncertain`.
 
-| 対象 | 再開時の動き |
+| Subject | What happens on resuming |
 |---|---|
-| モデル呼び出し | 前の試行は確保した全額を使ったとみなす。上限内なら新しい試行として、別に予算を確保して出す |
-| 冪等と宣言された操作 | 同じ番号を冪等キーにして再送する |
-| それ以外の操作 | 再送せず `effect.uncertain`。照会できるなら照会し、できなければ人に知らせる |
+| Model call | The previous attempt is taken to have used the full reserved amount. If within the limit, issue it as a new attempt with a separate budget reservation |
+| Operation declared idempotent | Resend with the same number as the idempotency key |
+| Any other operation | Do not resend; make it `effect.uncertain`. Query it if possible, and tell a person if not |
 
-「必ず1回だけ実行」は約束しない。約束するのは、同じ結果を2回取り込まないことと、不明なものを成功と扱わないこと。
+We do not promise "runs exactly once". What we promise is not to take in the same result twice, and not to treat the unknown as success.
 
-## 二重起動
+## Double start
 
-実行権を期限付きで1つだけ発行し、世代番号（epoch）を持たせる。古い世代からの書き込みは拒否し、**送信の直前にも**期限と世代を確認する。引き継ぐ前には、監視プロセスが古い本体を終了させる。
+Only one execution lease is issued at a time, with an expiry and an epoch number. Writes from an old epoch are rejected, and the expiry and epoch are **also checked just before sending**. Before taking over, the supervisor process terminates the old main process.
 
-別の機械で固まった古い本体が、確認と送信の間に止まっていた場合だけは防げない。R1とR2は1台での実行に限り、相手側の冪等キーで被害を抑える。
+The only case that cannot be prevented is when an old, frozen main process on another machine was stopped between the check and the send. R1 and R2 are limited to running on one machine, and the other side's idempotency keys contain the damage.
 
-## 改ざんと欠けへの備え
+## Preparing for tampering and loss
 
-各イベントに直前のハッシュを含める。途中の書き換え、抜け、入れ替えが見つかる。末尾の切り落としは連鎖だけでは分からないので、最新の番号とハッシュを台帳にも控える。台帳が遅れているのは正常（落ちた直後）、進んでいるのは異常とする。全体を作り直せる相手には効かない。
+Each event includes the hash of the one before. Rewriting, omission and swapping in the middle are detected. Cutting off the tail cannot be seen from the chain alone, so the latest number and hash are also noted in the ledger. The ledger being behind is normal (just after a crash); being ahead is abnormal. This has no effect against someone who can rebuild everything.
 
-## 個人情報の削除
+## Deleting personal information
 
-- イベントと作用の本文には文章を入れず、別の表 `content` への参照とハッシュだけを入れる。モデルへの入力と出力も同じ。
-- 状態の中にはGenomeの記憶の文章が入りうる。本文を消す時は、影響する時点以降のスナップショットをすべて消し、Genomeに「忘れる」入力を渡して新しい状態を作り直す。忘れる処理の契約はGenomeの未決定事項なので、決まるまで本文単位の削除は提供せず、実行ごと消す方法だけを用意する。
-- SQLiteの `secure_delete` を有効にし、削除後にWALを片付ける。バックアップやSSDの内部に残る分までは保証しない。
-- 消した区間の `verify` は「検証できない」と報告する。成功とは報告しない。
+- The body of an event or effect contains no text, only a reference to a separate table `content` and a hash. The same goes for input to and output from the model.
+- The state may contain text from Genome's memory. When content is deleted, all snapshots from the affected point on are deleted, Genome is given a "forget" input, and a new state is rebuilt. The contract for forgetting is undecided on the Genome side, so until it is decided we do not offer deletion by individual content and provide only deletion of a whole run.
+- SQLite's `secure_delete` is enabled, and the WAL is cleaned up after deletion. We make no guarantee about what remains in backups or inside an SSD.
+- `verify` over a deleted section reports "cannot be verified". It does not report success.

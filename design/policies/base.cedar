@@ -1,8 +1,8 @@
-// 下書き。人格に関係なく全実行に適用する。
-// 判定の errors が1件でもあれば、結果にかかわらず呼び出し側で拒否すること。
-// 時刻はすべてUTCのミリ秒（整数）。スキーマの日時文字列は門が変換する。
+// Draft. Applies to every run regardless of personality.
+// If the decision has even one entry in errors, the caller must reject whatever the result.
+// All times are UTC milliseconds (integers). The gate converts the date-time strings of the schemas.
 
-// Worldの選択肢から選んだものは、restとno_opも含めて world.choose として委任の規則で判定する。
+// Anything chosen from World's options, rest and no_op included, is decided as world.choose by the delegation rule.
 @id("allow-local")
 permit (principal, action in [Action::"utterance", Action::"no_op", Action::"rest", Action::"notify.inbox"], resource)
 when { resource == Service::"local" };

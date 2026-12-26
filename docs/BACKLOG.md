@@ -1,52 +1,52 @@
-# 実装の順番
+# Implementation order
 
-状態: 提案（2026-12-26）。**始める条件は、Genomeの契約と基準実験のレビューが終わり、持ち主が開始を決めることです。** 1行がプルリクエスト1つの目安です。
+Status: proposed (2026-12-26). **The condition for starting is that the review of Genome's contract and baseline experiment is complete and the owner decides to start.** One row is roughly one pull request.
 
-## 始める前に決まっている必要があるもの
+## What must be decided before starting
 
-| 決めること | 決める所 | 決まらない場合の仮の扱い |
+| To decide | Decided by | Provisional handling if undecided |
 |---|---|---|
-| 契約案 draft-0 の確定（[設計](ARCHITECTURE.md)の接続の節） | Genome | draft-0のまま、合成の小さなGenomeを使う |
-| 1日の実費の上限 | 持ち主 | 0（模擬モデルだけ） |
+| Finalizing the contract draft draft-0 (the connection section of the [design](ARCHITECTURE.md)) | Genome | Use a small synthetic Genome with draft-0 as it is |
+| Daily limit on real cost | Owner | 0 (mock model only) |
 
-## R1: 落ちても再現できる最小の実行
+## R1: the smallest run that can be reproduced after a crash
 
-| # | 作るもの | 終わりの条件（試験） | 前提 |
+| # | What to build | Condition for finishing (tests) | Depends on |
 |---|---|---|---|
-| 1 | パッケージの土台、スキーマの検査、CI | 下書きのスキーマと見本が通る | 契約の確定 |
-| 2 | `store`: 記録、ハッシュの連鎖、スナップショット、実行権 | D3の末尾以外、C5の書き込み、C6 | 1 |
-| 3 | `kernel` と合成Genome、別スレッドでの遷移 | D1、D2、D4、D5、D9、C8 | 2 |
-| 4 | 模擬モデル、呼び出しの予定と結果 | C1、C5の送信、D6 | 3 |
-| 5 | 台帳、予算の確保と精算、料金表 | C2、D3の末尾、B1からB4、B6からB8 | 4 |
-| 6 | 許可の門、Cedar、模擬の操作 | S1、S2a、S3、S8、S10、C3、C4 | 5 |
-| 7 | 停止、一時停止、監視プロセス | K1からK7、C7、S9 | 6 |
-| 8 | CLI、書き出し、本文の削除、パッケージの読み込み | S5、S6、S7、D8 | 7 |
-| 9 | Claudeと、OpenAI互換の接続 | モデルの入れ替え。費用と速さの報告 | 8、費用の承認 |
+| 1 | Package base, schema checks, CI | Draft schemas and samples pass | Contract finalized |
+| 2 | `store`: journal, hash chain, snapshots, execution lease | D3 except the tail, writes in C5, C6 | 1 |
+| 3 | `kernel` and a synthetic Genome, transitions in a separate thread | D1, D2, D4, D5, D9, C8 | 2 |
+| 4 | Mock model, plans and results of calls | C1, sending in C5, D6 | 3 |
+| 5 | Ledger, reserving and settling the budget, price table | C2, tail in D3, B1 to B4, B6 to B8 | 4 |
+| 6 | Permission gate, Cedar, mock operations | S1, S2a, S3, S8, S10, C3, C4 | 5 |
+| 7 | Stop, pause, supervisor process | K1 to K7, C7, S9 | 6 |
+| 8 | CLI, export, deleting content, loading packages | S5, S6, S7, D8 | 7 |
+| 9 | Connections to Claude and to OpenAI-compatible models | Swapping models. Report of cost and speed | 8, approval of cost |
 
-2と3の間の接続（`Store`）を先に決めれば、4の模擬モデルと8のパッケージ読み込みは並行できます。
+If the interface between 2 and 3 (`Store`) is decided first, the mock model in 4 and package loading in 8 can proceed in parallel.
 
-## R2: 自発的な生活
+## R2: spontaneous life
 
-| # | 作るもの | 終わりの条件 |
+| # | What to build | Condition for finishing |
 |---|---|---|
-| 10 | 起床の予約、最短間隔、まとめ処理 | L1、L2、B5 |
-| 11 | 休息、何もしない、静かな時間、受信箱 | L4、L5 |
-| 12 | 内省と日記、根拠の確認 | L3、S2b |
-| 13 | avatar-viewかAIRIへの表示のつなぎ | 発話と表情が出る。停止で口も止まる |
+| 10 | Wake reservations, minimum interval, coalescing | L1, L2, B5 |
+| 11 | Rest, doing nothing, quiet hours, inbox | L4, L5 |
+| 12 | Reflection and diary, checking evidence | L3, S2b |
+| 13 | Connecting display to avatar-view or AIRI | Speech and expressions appear. The mouth stops too when stopped |
 
-## R3: 委任された操作
+## R3: delegated operations
 
-| # | 作るもの | 終わりの条件 |
+| # | What to build | Condition for finishing |
 |---|---|---|
-| 14a | 既存の本人確認と委任の仕組みの比較と決定 | 別のADR |
-| 14b | 委任の発行、期限、取り消し、直前の再確認 | S4 |
-| 15 | Worldの模擬サービスとの接続 | 許可のない操作0回、領収が残る、B9、S11 |
-| 16 | 外部コードの隔離方式の比較と決定 | 別のADR。独立したセキュリティレビュー |
+| 14a | Comparing and deciding on existing identity and delegation mechanisms | A separate ADR |
+| 14b | Issuing delegation, expiry, revocation, recheck just before | S4 |
+| 15 | Connection to World's mock services | 0 operations without permission, receipts remain, B9, S11 |
+| 16 | Comparing and deciding how to isolate external code | A separate ADR. Independent security review |
 
-外部との実取引、公開の場での活動、常時運転は、この一覧に入れていません。別の承認が必要です。
+Real transactions with outside parties, activity in public places and always-on operation are not in this list. They need separate approval.
 
-## 主な危険
+## Main risks
 
-- **契約の変更**: Genomeの形が変わると3以降に響く。接続部分を薄くし、合成Genomeを契約の見本として共有する。
-- **`node:sqlite` の変更**: Node 24.15以上でもリリース候補で、安定版ではない。`Store` を差し替えられるようにし、代わりにbetter-sqlite3を使える形を保つ。
-- **作りすぎ**: 行数の目安を超えたら、[ADR-0001](adr/0001-runtime-host.md)を見直す。
+- **Contract changes**: if Genome's format changes, everything from 3 on is affected. Keep the connecting part thin, and share the synthetic Genome as a sample of the contract.
+- **Changes to `node:sqlite`**: even in Node 24.15 and later it is a release candidate, not stable. Make `Store` replaceable, and keep it in a form where better-sqlite3 can be used instead.
+- **Building too much**: if the guide for line count is exceeded, review [ADR-0001](adr/0001-runtime-host.md).

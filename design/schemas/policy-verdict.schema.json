@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/saketoshi/avatar-runtime/design/schemas/policy-verdict.schema.json",
-  "title": "許可の判定",
-  "$comment": "下書き。契約としては未確定。",
+  "title": "Permission decision",
+  "$comment": "Draft. Not final as a contract.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -20,7 +20,7 @@
           "type": "null"
         }
       ],
-      "description": "Genomeの提案の番号。モデル呼び出しではnull。"
+      "description": "Number of Genome's proposal. null for model calls."
     },
     "decision": {
       "enum": [

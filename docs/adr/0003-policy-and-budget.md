@@ -1,78 +1,78 @@
-# ADR-0003: 許可、予算、停止は人格の外で守る
+# ADR-0003: Permission, budget and stopping are enforced outside the personality
 
-- 状態: 提案（2026-12-26）
+- Status: proposed (2026-12-26)
 
-## 決定
+## Decision
 
-すべての行動とモデル呼び出しは、1か所の門（gate）を通る。順番は固定で、途中で落ちたら門からやり直す。
+Every action and model call goes through a single gate (gate). The order is fixed, and after a crash partway we redo from the gate.
 
-1. 停止と一時停止の確認
-2. 形の検査（未知の項目、未知の操作は拒否）
-3. 委任の確認（人格、対象、操作、期限、取り消し）
-4. Cedarによる判定。モデル呼び出しは、設定に登録した接続先だけを許可する
-5. 予算の確保。委任に上限があれば、その枠も同時に確保する
-6. 予定の記録
-7. 送信の直前に、停止、期限、取り消し、実行権をもう一度確認
-8. 送信
+1. Check for stop and pause
+2. Check the format (unknown fields and unknown operations are rejected)
+3. Check the delegation (personality, target, operation, expiry, revocation)
+4. Decision by Cedar. For model calls, only connections registered in the settings are permitted
+5. Reserve the budget. If the delegation has a limit, reserve that allowance at the same time
+6. Record the plan
+7. Just before sending, check stop, expiry, revocation and the execution lease once more
+8. Send
 
-保存の順番と、途中で落ちた時の扱いは[ADR-0002](0002-event-journal-and-replay.md)にある。拒否した結果もGenomeへ入力として返す。返さないと、人格は答えを待ち続ける。
+The order of saving and the handling of crashes partway are in [ADR-0002](0002-event-journal-and-replay.md). A rejection is also returned to Genome as input. If it were not, the personality would keep waiting for an answer.
 
-## 守る規則
+## Rules to keep
 
-- **既定で拒否。** R1とR2では、外部の操作は1つも登録しない。
-- **エラーは拒否。** Cedarは、評価に失敗した「禁止」の規則を無視する。停止の値を渡し忘れただけで許可になることを実測した。判定の `errors` が空でなければ拒否し、必須の値は事前にスキーマで確かめる。
-- **モデルの出力は権限の根拠にならない。** 提案に「許可済み」とあっても読まない。形の検査で落とす。
-- **信頼の区分は入力経路で決める。** 持ち主の操作、環境、他者、モデルの4つ。モデルに信頼度を採点させない。
-- **要約しても出所は消えない。** モデルへの依頼と記憶は、元にしたイベントと記憶の番号を持つ。Runtimeはその中で最も低い信頼の区分を、答えにも記憶にも付ける。番号がなければ最も低い区分とする。区分を上げられるのは人だけ。Genomeが番号を正しく書いたかまでは分からないので、これは目安であり、権限の判断には使わない。
-- **Genomeのパッケージに権限と認証情報を入れない。** 見つけたら読み込みを拒否する。
-- **人の認証トークンを人格に渡さない。** 操作の実行部品が、用途を限った認証情報を自分で持つ。
+- **Deny by default.** In R1 and R2, not a single external operation is registered.
+- **Errors mean rejection.** Cedar ignores a "forbid" rule whose evaluation failed. We measured that merely forgetting to pass the stop value results in permission. If the decision's `errors` is not empty, reject, and check required values against the schema in advance.
+- **Model output is not grounds for authority.** Even if a proposal says "already permitted", it is not read. The format check drops it.
+- **The trust category is decided by the input path.** There are four: the owner's operation, environment, others, model. The model is not asked to score trust.
+- **Summarizing does not erase the source.** Requests to the model and memories carry the numbers of the events and memories they are based on. Runtime attaches the lowest trust category among them to both the answer and the memory. If there are no numbers, it is the lowest category. Only a person can raise the category. We cannot tell whether Genome wrote the numbers correctly, so this is a guide and is not used for permission decisions.
+- **Genome packages contain no permissions or credentials.** If found, loading is rejected.
+- **A person's authentication token is not handed to the personality.** The component that carries out the operation holds its own credentials, limited in purpose.
 
-## 委任
+## Delegation
 
-人が明示して発行する。項目は、委任した人、代理する人格、対象サービス、許す操作、上限、開始と期限、取り消し用の番号。用語はRFC 8693の `sub`（本人）と `act`（代理者）に写せる形にする。独自の認証方式は作らず、本人確認の実装は既存のものを使う。
+A person issues it explicitly. The fields are who delegated, the personality acting on their behalf, the target service, the permitted operations, limits, start and expiry, and a number for revocation. The terms take a form that maps to `sub` (the person) and `act` (the one acting for them) in RFC 8693. We create no authentication scheme of our own, and use an existing implementation for identity verification.
 
-再委任はR3まで禁止する。呼び出し回数と金額の上限は、委任ごとの予算の枠として台帳で守る。日時は門でUTCのミリ秒の整数へ直してからCedarに渡す。
+Re-delegation is prohibited until R3. Limits on the number of calls and on the amount are enforced in the ledger as a budget allowance per delegation. The gate converts dates and times to integers of UTC milliseconds before passing them to Cedar.
 
-R3で委任を作る前に、既存の本人確認と委任の仕組み（OAuthの認可サーバーなど）を比較し、別のADRで選ぶ。
+Before building delegation in R3, we compare existing identity and delegation mechanisms (OAuth authorization servers and others) and choose in a separate ADR.
 
-## 予算
+## Budget
 
-- 金額は百万分の1ドル単位の整数で持つ。小数は使わない。
-- 呼び出す前に最大額を先取りし、終わったら実額で精算する。実額が不明なら先取り額のまま確定する。
-- 予算の台帳は持ち主ごとに1つ。実行を増やしたり作り直したりしても、1日の上限は増えない。実行ごとの上限は、その内側に置く。
-- 上限は、1回、1日、累計の3段階。加えて、トークン数、呼び出し回数、起床回数、同時実行数、1回の時間にも上限を置く。
-- 上限が1つでも設定されていなければ、実モデルを使う起動を拒否する。
-- 料金表が知らないモデルは拒否する。手元のモデルは料金0と明示して登録する。
-- SDKの自動再試行は切る。再試行もRuntimeが記録し、予算を使う。
+- Amounts are held as integers in units of one millionth of a dollar. Decimals are not used.
+- Before a call the maximum amount is reserved, and afterwards it is settled at the actual amount. If the actual amount is unknown, it is finalized at the reserved amount.
+- There is one budget ledger per owner. Adding or recreating runs does not raise the daily limit. The limit per run is placed inside it.
+- Limits have three levels: per call, per day, and cumulative. In addition, there are limits on the number of tokens, calls and wakes, on concurrency, and on the time per call.
+- If even one limit is not set, starting with a real model is refused.
+- Models that the price table does not know are rejected. Local models are registered with an explicit price of 0.
+- The SDK's automatic retries are turned off. Retries too are recorded by Runtime and use budget.
 
-## 停止
+## Stopping
 
-- 停止の指示は、記録や台帳とは別の小さなファイルに書き、監視プロセスにも直接伝える。記録への書き込みの混雑や、モデルの応答待ちに左右されない。
-- 停止のファイルが読めない、壊れている場合は、停止中とみなす。書けない場合（ディスク満杯など）は、監視プロセスが本体を直接終了させる。
-- 監視プロセスがいなければ、本体は起動しない。途中でいなくなったら、新しい送信をやめて止まる。
-- 停止すると、新しい予定を受け付けず、実行中の呼び出しに中断を送る。猶予時間（既定5秒、暫定）を過ぎたら、監視プロセスが本体を終了させる。
-- 停止は再起動後も続く。解除は人の操作だけで、人格も予定された起床も解除できない。本体は、見つけた停止を `control.changed` として記録に写す。
-- 送信済みの操作は取り消せない。停止後の画面には、結果が不明な操作を必ず出す。
+- The stop instruction is written to a small file separate from the journal and ledger, and is also conveyed directly to the supervisor process. It is not affected by congestion in writing to the journal or by waiting for a model response.
+- If the stop file cannot be read or is corrupt, it is regarded as stopped. If it cannot be written (disk full and so on), the supervisor process terminates the main process directly.
+- Without a supervisor process, the main process does not start. If it disappears partway, the main process ceases new sends and stops.
+- On stopping, no new plans are accepted and an abort is sent to calls in progress. After the grace period (default 5 seconds, provisional), the supervisor process terminates the main process.
+- The stop continues after a restart. Only a person's operation releases it; neither the personality nor a scheduled wake can. The main process copies a stop it finds into the journal as `control.changed`.
+- Operations already sent cannot be undone. The screen after a stop always shows operations whose result is unknown.
 
-### 相手への中止の知らせ
+### Telling the other party about cancellation
 
-停止と取り消しでは、先に自分を止め、その後で相手に中止を知らせる。これは人格の行動ではないので、門の「停止中は禁止」を通らない専用の経路にする。送れるのは、すでに送った操作の番号を使った中止だけで、文章は付けられない。監視プロセスが最後に1回だけ試み、`cancel.sent` として後で記録に写す。相手の返事は待たない。
+On stop and revocation, we first stop ourselves and then tell the other party about the cancellation. This is not an action by the personality, so it takes a dedicated path that does not go through the gate's "prohibited while stopped". All that can be sent is a cancellation using the number of an operation already sent; no text can be attached. The supervisor process tries once only, at the end, and it is later copied into the journal as `cancel.sent`. We do not wait for the other party's reply.
 
-### Worldへの「止めた」の知らせ
+### Telling World that a choice was "stopped"
 
-Worldの選択肢から選んだ提案を門が拒否したら、そのWorldへ `denied` とだけ知らせる。知らせないと、止めた選択が無応答に見えるため。これも人格の行動ではないので、Runtime専用の経路で送る。
+When the gate rejects a proposal chosen from World's options, we tell that World only `denied`. Otherwise the stopped choice would look like no response. This too is not an action by the personality, so it is sent by a path dedicated to Runtime.
 
-- 送るのは、枠と個体の番号、`denied` だけ。理由、選んだ内容、予算の残りは送らない。
-- 相手は、設定で接続を登録したWorldのうち、その選択肢を出したものに限る。
-- 停止中と、請求の不一致で送信を止めた相手には送らない。停止中の枠は、再開後に改めて処理する。
-- 送ったことを `denial.sent` として記録する。同じ枠への再送は同じ番号で行う。
+- Only the slot and individual numbers and `denied` are sent. The reason, what was chosen and the remaining budget are not sent.
+- The recipient is limited to the World that offered the options, among those whose connection is registered in the settings.
+- It is not sent while stopped, nor to a party to which sending has been stopped because of a billing mismatch. A slot open while stopped is processed anew after resuming.
+- The fact of sending is recorded as `denial.sent`. A resend for the same slot uses the same number.
 
-## 選択と許可を分けて記録する
+## Recording choice and permission separately
 
-「アバターが選んだ」は提案（`effect.proposed`）、「許可された」は判定（`policy.decided`）として別のイベントに残す。
+"The avatar chose it" is kept as a proposal (`effect.proposed`) and "it was permitted" as a decision (`policy.decided`), in separate events.
 
-持ち主の承認が要る操作は、理由 `owner_approval_required` で拒否する。持ち主が `avatar-runtime approve` で承認すると `approval.granted` が残り、その操作と引数だけに使える、1回限りで期限の短い委任になる。人格には「承認された」という入力が届き、改めて提案する。承認待ちのまま実行を抱えない。
+An operation that needs the owner's approval is rejected with the reason `owner_approval_required`. When the owner approves it with `avatar-runtime approve`, `approval.granted` is kept and becomes a one-time delegation with a short expiry, usable only for that operation and its arguments. The personality receives the input "approved" and proposes again. We do not hold an execution while waiting for approval.
 
-## 見直す条件
+## Conditions for reconsidering
 
-Cedarの規則が10個未満のままで、分岐がすべてコードで書けるなら、R3の前に依存を外すか再検討する。
+If there are still fewer than 10 Cedar rules and every branch can be written in code, consider removing the dependency or reconsidering it before R3.
