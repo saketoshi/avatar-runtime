@@ -69,7 +69,7 @@ step(individual, input, seed, now) -> { individual, effects[] }
 
 - Worldの選択肢かどうかは、記録にあるイベントの `options` に同じ `option_id` があるかで決めます。`kind` が選択肢と違えば拒否します（`kind_mismatch`）。
 - Worldへの操作にはすべて委任が要ります。`rest` と `no_op` も届けないと、Worldは返答なし（失敗）として枠を閉じ、「何もしない」という選択が失敗に化けるためです。
-- 門で拒否したら、Worldへ `denied` とだけ知らせます（[ADR-0003](adr/0003-policy-and-budget.md)）。
+- 門で拒否したら、Worldへ `denied` とだけ知らせます（[ADR-0003](adr/0003-policy-and-budget.md)）。拒否の `outcome` はRuntimeが1つだけ作ってGenomeへ返し、同じ `proposal_id` でWorldから届く `denied` は記録だけにして二重に渡しません。
 - `kind` と `option_id` は、`effect.proposed` と `effect.planned` に残します。許可の判断には使いません。
 
 ### 個体の番号
