@@ -1,6 +1,6 @@
 # ADR-0007: Speech that was cut off, and results nobody knows
 
-- Status: proposed (2026-12-26), at the request of [avatar-self](https://github.com/saketoshi/avatar-self/blob/main/docs/research/EXPERIMENT_PROTOCOL.md). Field names are to be agreed with avatar-forge (speech) and avatar-genome (memory).
+- Status: proposed (2026-12-26), at the request of [avatar-self](https://github.com/saketoshi/avatar-self/blob/main/docs/research/EXPERIMENT_PROTOCOL.md). avatar-genome agreed to `unknown` and `utterance.ended` on 2026-12-26. The speech fields are still to be agreed with avatar-forge.
 
 The avatar should not believe that it said something the user never heard, or that it did something that may not have happened.
 
@@ -24,7 +24,7 @@ The event also becomes an input, so that Genome can remember the difference. In 
 
 `effect.uncertain` already means "sent, but no answer that proves the result". Genome's `outcome.status` has no equal, so the avatar would have to be told `done` or `failed`, and both would be invented.
 
-Proposal to avatar-genome:
+Agreed with avatar-genome:
 
 - Add `unknown` to `outcome.status`.
 - The memory says that the action was tried and the result is not known. It does not count as success or failure for learning.

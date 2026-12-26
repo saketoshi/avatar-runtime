@@ -1,6 +1,6 @@
 # ADR-0006: Forgetting
 
-- Status: proposed (2026-12-26). How far forgetting reaches is the owner's decision. The Genome parts are a proposal to avatar-genome.
+- Status: proposed (2026-12-26). How far forgetting reaches is the owner's decision. The Genome parts are agreed as a draft.
 - Evidence: [storage survey](../research/storage-survey.md)
 - Replaces two points of [ADR-0002](0002-event-journal-and-replay.md): plain content hashes, and "only whole runs can be deleted".
 
@@ -37,6 +37,8 @@ An item is **affected** if it is a target, or if any item it was made from is af
 
 "Made from" means everything that was in the model's view, not only what it claims to have used. The runtime knows this, because it builds each prompt. It therefore records the list itself (`source_event_ids`, `source_memory_ids`) and does not rely on the model.
 
+The request itself ("forget that I ...") and the avatar's reply to it are targets too, because they repeat the content.
+
 An item later than the first target **without a source list is affected.** A missing link must never count as proof of innocence.
 
 One commit then:
@@ -54,7 +56,7 @@ From then on, prompts, recall, search and export skip withdrawn items. Model cal
 - Start from the last snapshot before the first target. If there is none, start from the beginning.
 - Pass the remaining inputs through Genome's `step` again, with the recorded seeds and times.
 - Use recorded model answers. Do not call a model, and do not carry out any effect that comes out; the outside world has already seen those.
-- Leave out answers that are withdrawn. They may return only through step 3.
+- **Never replay a model answer that saw an affected item, or whose sources are unknown.** This includes replies, appraisals and reflections. Replaying them would bring the forgotten content back in other words. A missing reflection stays missing, or is asked for again later with a new model call.
 
 Numbers such as mood and trust are rebuilt the same way, so the forgotten event no longer influences them. Genome needs no special forgetting code. It needs one property: **`step` must accept a history with gaps**, for example an outcome whose proposal is gone.
 
@@ -62,7 +64,7 @@ A memory written from the target is dropped, not edited. Writing it again from t
 
 ## Step 3: return
 
-Withdrawn user messages and replies may return if a check finds no trace of the target. The check has three layers:
+Withdrawn user messages and replies may return if a check finds no trace of the target. A returned user message is an input again, so the state is rebuilt once more with it. A returned reply is only shown and used as conversation text; it never feeds the rebuilt state. The check has three layers:
 
 1. The same words, names and numbers. This is a fixed rule.
 2. The same meaning, judged by the model the user has already chosen. Never send the text to a new provider in order to forget it.
@@ -78,7 +80,7 @@ Deletion works only if text exists in one place.
 
 - Events, effects and state hold references. Text lives only in `content`.
 - This covers the whole body of an input, not only its sentences. "Sadness 900 at 23:40" also says something.
-- When saving state, the runtime replaces text fields with references, and puts the text back before calling `step`. Genome can keep plain text in its types. Proposal to Genome: mark text fields in the schema, so that the runtime does not have to guess.
+- When saving state, the runtime replaces text fields with references, and puts the text back before calling `step`. Genome can keep plain text in its types. Genome marks each text field in its schema with `"x-text": true`, so that the runtime does not have to guess.
 - `state_hash` is computed over the form with references.
 
 **No plain hashes of content.** ADR-0002 stored a SHA-256 of each text. Someone who guesses a short sentence can confirm it from the hash after the text is deleted. Instead, each content row gets a random 128-bit salt, stored in that row, and events store `SHA-256(salt + text)`. Deleting the row deletes the salt.
@@ -105,6 +107,10 @@ The screen must not say "completely forgotten". It should say what was done, and
 
 A conversation about crisis or self-harm is marked as sensitive when it is stored. It is not used to form memories, beliefs or relationship changes, and the user can delete it at any time with one action. Forgetting it must not remove the fixed safety rules or the help contacts, which are part of the app and not of memory.
 
+## Agreed with avatar-genome
+
+On 2026-12-26 the two designs were aligned on the scope, the order of the steps, the `x-text` marker, histories with gaps, and the rule on replaying model answers. Genome will add them to its contract draft.
+
 ## Alternatives not chosen
 
 | Alternative | Why not |
@@ -121,5 +127,4 @@ A conversation about crisis or self-harm is marked as sensitive when it is store
 |---|---|---|
 | Should beliefs and mood that came from the forgotten thing also go? | Owner | Yes |
 | Exclude conversations from iPhone backups? | Owner | Yes, with an export file |
-| Text markers in the schema; histories with gaps | avatar-genome | As described above |
 | Same meaning in the export format, so that a forgotten item is not exported | avatar-protocol | Withdrawn items are never exported |
