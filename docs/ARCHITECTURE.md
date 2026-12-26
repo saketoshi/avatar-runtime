@@ -16,6 +16,7 @@ flowchart LR
   A --> J
   K --> J[(記録 SQLite)]
   J --> S[状態の写し]
+  GATE <--> L[(持ち主の台帳 予算・委任)]
   STOP[停止の指示 別経路] --> GATE
   STOP --> W[監視プロセス]
   W -. 猶予後に終了 .-> K
@@ -27,73 +28,88 @@ flowchart LR
 | 部品 | 責務 | 持たないもの |
 |---|---|---|
 | `kernel` | イベントを1つずつ処理する、再生する。Node固有の機能に依存しない | 人格の規則、時刻の直接取得 |
-| `store` | 追記、スナップショット、予算、実行権、停止の保存 | 意味の解釈 |
+| `store` | 記録、台帳、実行権、停止ファイルの保存 | 意味の解釈 |
 | `gate` | 許可、予算、停止の強制 | 人格の都合による例外 |
 | `providers` | モデルごとの差を吸収する | 再試行の判断 |
 | `actions` | 登録済みの操作の実行。R1とR2は模擬だけ | 任意のコードの実行 |
 | `scheduler` | 起床の時刻、間隔、回数（R2） | 動機 |
-| `supervisor` | 本体の生存確認と強制終了 | モデルへの接続 |
+| `supervisor` | 本体の生存確認、強制終了、中止の知らせ | モデルへの接続 |
 | `cli` | 作成、実行、停止、再生、調査 | 業務の規則 |
 
 最初は1つのパッケージの中のフォルダとして作り、分けて公開しません。
 
-## Genomeとの接続（Genome側の確定待ち）
+## Genomeとの接続
 
-Runtimeが期待する最小の形です。正本はavatar-genomeが決め、ここは決まり次第そちらに合わせます。
+正本はavatar-genomeの[契約案 draft-0](https://github.com/saketoshi/avatar-genome/blob/claude/project-thread-bnsd73/docs/research/CONTRACT_DRAFT.md)（未確定）です。Runtimeはその型を写さず、固定した版を読み込んで検査します。
 
-```ts
-interface GenomeModule {
-  readonly contractVersion: string
-  initialize(input: { genome: Json; seed: string; at: string }): Transition
-  step(input: { state: Json; event: JournalEvent; rng: string; at: string }): Transition
-}
-interface Transition { state: Json; effects: Effect[] }
-type Effect =
-  | { type: 'model.request'; requestId: string; purpose: string; messages: Message[]; outputSchema?: Json; maxOutputTokens: number }
-  | { type: 'action.propose'; proposal: ActionProposal }
-  | { type: 'wake.request'; at: string; reason: string }
-  | { type: 'noop'; reason: string }
+```text
+step(individual, input, seed, now) -> { individual, effects[] }
 ```
 
-- `rng` は実行の種とイベント番号から作る値で、記録にも残します。
-- `step` には時間の上限を置きます。上限を超えた、例外を出した、形が違う場合は状態を変えずに `step.failed` を記録します。同じイベントで3回失敗したら一時停止します。
-- 会話の応答も `action.propose` の1種（`utterance`）として門を通します。
+| draft-0の `effect.kind` | Runtimeの扱い |
+|---|---|
+| `model_request` | 操作 `model.invoke` として門へ。答えは `event_type: "model_result"` のイベントで返す |
+| `proposal` | 選んだ候補の `kind` を操作として門へ。結果は `outcome` で返し、拒否は `status: "denied"` |
+| `wake_at` | 次の起床の希望。間隔と回数で切り詰める |
+| `no_op` | 記録だけ |
 
-## 1つのイベントの流れ
+- `seed` は、実行の種と入力の番号から作ります。`now` は入力に付いた時刻です。どちらも `step.applied` に残します。
+- 判定は `effect_id` に結び付けます。モデル呼び出しには `proposal_id` がないためです。提案なら `proposal_id` も併記します。
+- `step` には時間の上限を置き、別スレッドで動かします。
+- 人格の会話の返事も `proposal` の1種として門を通します。
 
-1. 受付で形と大きさを確かめ、入力経路から信頼の区分を付け、`event_id` の重複を捨てる。
-2. `step` を呼ぶ。新しい状態、イベント、「してほしいこと」（`proposed`）を1つのトランザクションで保存する。
-3. それを1つずつ門に通す。通れば実行し、結果を新しいイベントとして受付に戻す。
-4. 結果のイベントで再び `step` を呼ぶ。連鎖の深さは上限まで（既定8、暫定）。
+Genomeに確認中の点: 返事を表す `kind` の名前、`model_request` に元のイベントと記憶の番号を入れること、`sim_time` の形式と前後の比べ方、記憶を忘れる入力。
+
+## 1つの入力の流れ
+
+1. 形と大きさを確かめ、入力経路から信頼の区分を付け、重複を捨て、`input.accepted` を保存する。
+2. `step.started` を保存し、別スレッドで `step` を呼ぶ。
+3. 新しい状態、`step.applied`、`effect.proposed` を1つのトランザクションで保存する。
+4. それを1つずつ門に通し、送る。順番は[ADR-0002](adr/0002-event-journal-and-replay.md)の表に従う。
+5. 結果や拒否を新しい `input.accepted` として1へ戻す。連鎖の深さは上限まで（既定8、暫定）。
 
 ## 保存の形
 
+実行ごとの記録 `runs/<内部番号>/journal.db`:
+
 ```sql
 CREATE TABLE event (
-  run_id TEXT NOT NULL, seq INTEGER NOT NULL, event_id TEXT NOT NULL,
+  seq INTEGER PRIMARY KEY, event_id TEXT NOT NULL UNIQUE,
   type TEXT NOT NULL, trust TEXT NOT NULL, occurred_at TEXT NOT NULL, epoch INTEGER NOT NULL,
   causation_id TEXT, body TEXT NOT NULL, content_ref TEXT,
-  prev_hash TEXT NOT NULL, hash TEXT NOT NULL,
-  PRIMARY KEY (run_id, seq), UNIQUE (run_id, event_id)
+  prev_hash TEXT NOT NULL, hash TEXT NOT NULL
 );
-CREATE TABLE content  (run_id TEXT, ref TEXT, sha256 TEXT, data BLOB, deleted_at TEXT, PRIMARY KEY (run_id, ref));
-CREATE TABLE snapshot (run_id TEXT, seq INTEGER, state_hash TEXT, state TEXT, PRIMARY KEY (run_id, seq));
-CREATE TABLE effect   (run_id TEXT, effect_id TEXT, status TEXT, attempt INTEGER, body TEXT, PRIMARY KEY (run_id, effect_id));
-CREATE TABLE budget   (run_id TEXT, scope TEXT, unit TEXT, period TEXT, used INTEGER, reserved INTEGER, cap INTEGER,
-                       CHECK (used >= 0 AND reserved >= 0), PRIMARY KEY (run_id, scope, unit, period));
-CREATE TABLE lease    (run_id TEXT PRIMARY KEY, epoch INTEGER, holder TEXT, expires_at TEXT);
-CREATE TABLE control  (run_id TEXT PRIMARY KEY, desired TEXT, reason TEXT, set_by TEXT, set_at TEXT);
-CREATE TABLE delegation (delegation_id TEXT PRIMARY KEY, body TEXT, revoked_at TEXT);
+CREATE TABLE cursor   (id INTEGER PRIMARY KEY CHECK (id = 1), last_input_seq INTEGER NOT NULL);
+CREATE TABLE content  (ref TEXT PRIMARY KEY, sha256 TEXT NOT NULL, data BLOB, deleted_at TEXT);
+CREATE TABLE state    (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL, state_hash TEXT NOT NULL, body TEXT NOT NULL);
+CREATE TABLE snapshot (seq INTEGER PRIMARY KEY, state_hash TEXT NOT NULL, body TEXT NOT NULL);
+CREATE TABLE effect   (effect_id TEXT PRIMARY KEY, kind TEXT NOT NULL, status TEXT NOT NULL, attempt INTEGER NOT NULL, content_ref TEXT);
+CREATE TABLE wake     (id INTEGER PRIMARY KEY CHECK (id = 1), due_at TEXT, reason TEXT);
+CREATE TABLE lease    (id INTEGER PRIMARY KEY CHECK (id = 1), epoch INTEGER NOT NULL, holder TEXT, expires_at TEXT);
 ```
 
-- 1つの人格の実行ごとにファイルを分けます。別の人格の記録は同じファイルに入りません。
-- `effect.status` は `proposed → denied | planned → succeeded | failed | uncertain` です。`planned` は実行の直前に保存します。落ちた後、`proposed` は門からやり直し、`planned` は「送ったかもしれない」として[ADR-0002](adr/0002-event-journal-and-replay.md)の規則で扱います。
+持ち主ごとの台帳 `owner/ledger.db`:
+
+```sql
+CREATE TABLE budget (scope TEXT, unit TEXT, period TEXT, used INTEGER NOT NULL, reserved INTEGER NOT NULL, cap INTEGER NOT NULL,
+                     CHECK (used >= 0 AND reserved >= 0), PRIMARY KEY (scope, unit, period));
+CREATE TABLE reservation (run_id TEXT, effect_id TEXT, attempt INTEGER, scope TEXT, unit TEXT, period TEXT,
+                          amount INTEGER NOT NULL, settled INTEGER, PRIMARY KEY (run_id, effect_id, attempt, scope, unit));
+CREATE TABLE delegation (delegation_id TEXT PRIMARY KEY, body TEXT NOT NULL, revoked_at TEXT);
+CREATE TABLE journal_head (run_id TEXT PRIMARY KEY, seq INTEGER NOT NULL, hash TEXT NOT NULL);
+```
+
+停止の指示 `runs/<内部番号>/control.json` は、どちらのDBとも別のファイルです。一時ファイルに書いてから置き換えます。
+
+- `scope` は、持ち主全体、実行、委任のどれかです。1つの確保で該当する枠すべてを同時に増やし、1つでも超えたら全部やめます。
+- `effect.status` は `proposed → denied | planned → succeeded | failed | uncertain` です。
 - 既定の置き場所は利用者のデータフォルダで、リポジトリの中ではありません。
 
 ## 外部とのやり取り（R3以降）
 
 [avatar-protocolの草案](https://github.com/saketoshi/avatar-protocol/pull/1)（未承認）に合わせます。
 
+- 停止の後に送る中止の知らせは、監視プロセスの専用の経路から出します。
 - 重複の判定は「認証済みの送り手」と `messageId` の組で行い、そこから `event_id` を作ります。同じ番号で内容が違えば拒否します。
 - サービスの `maxAmount` を開始前に確保し、`maxSeconds` で自分から打ち切ります。金額の文字列は、単位ごとに決めた桁の整数へ直し、割り切れなければ拒否します。模擬の通貨と実費は別の予算にします。
 - 主催者の結果の記録は、形を検査したうえで信頼の区分 `environment` として取り込みます。
@@ -129,6 +145,8 @@ avatar-runtime init <genome-dir> --run <name>
 avatar-runtime run <name> [--provider mock|anthropic|openai-compatible] [--max-usd 0.50] [--until <time>]
 avatar-runtime send <name> "こんにちは"
 avatar-runtime pause|resume|stop <name>
+avatar-runtime approve <name> <effect-id>
+avatar-runtime skip-input <name> <seq>
 avatar-runtime replay <name> --mode verify|rerun
 avatar-runtime inspect <name> [--costs] [--uncertain]
 avatar-runtime export <name> --public|--private
@@ -140,9 +158,9 @@ avatar-runtime export <name> --public|--private
 
 | 相手 | 受け取る | 渡す | 決まっていないこと |
 |---|---|---|---|
-| Genome | パッケージ、`step`、状態と提案のスキーマ | イベントの列、失敗の理由 | 上の接続の形そのもの、実装言語 |
+| Genome | パッケージ、`step`、型のスキーマ | イベントと結果、拒否の理由 | 上の「確認中の点」、実装言語 |
 | Forge | 外見と声の設定（中身は読まない） | 発話、表情、ジェスチャーの指示 | 表情名の対応表 |
-| World | 出来事、選択肢、行動の結果 | 許可済みの行動、`action_id` | 時計をどちらが進めるか。提案は、実験ではWorldの時刻を入力にし、起床の判断はRuntimeが持つ |
+| World | 出来事、選択肢、行動の結果 | 許可済みの行動、`action_id` | なし。[Worldの設計案](https://github.com/saketoshi/avatar-world/pull/1)（未承認）どおり、Worldが模擬の時刻を持ち、Runtimeは実時刻を記録に付ける。返答の時間切れはRuntimeが判断して知らせる |
 | Protocol | 外部とのやり取りの形 | 記録から作る体験の証明 | 署名の方式 |
 | Market | 模擬の予算と領収 | 許可済みの選択 | 模擬の通貨と実費の予算は別の単位にする |
 

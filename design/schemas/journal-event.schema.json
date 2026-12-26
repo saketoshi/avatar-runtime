@@ -26,26 +26,24 @@
       "enum": [
         "run.started",
         "run.resumed",
-        "input.message",
-        "world.event",
-        "clock.wake",
-        "model.requested",
-        "model.completed",
-        "model.failed",
-        "action.proposed",
-        "action.planned",
-        "action.completed",
-        "action.failed",
-        "action.uncertain",
-        "policy.decided",
-        "budget.reserved",
-        "budget.settled",
+        "input.accepted",
+        "step.started",
+        "step.applied",
         "step.failed",
+        "effect.proposed",
+        "policy.decided",
+        "effect.planned",
+        "effect.succeeded",
+        "effect.failed",
+        "effect.uncertain",
+        "wake.scheduled",
+        "life.changed",
         "control.changed",
-        "provider.changed",
+        "manifest.changed",
         "delegation.granted",
         "delegation.revoked",
-        "reflection.proposed",
+        "approval.granted",
+        "cancel.sent",
         "content.deleted"
       ]
     },
@@ -80,7 +78,8 @@
       ]
     },
     "body": {
-      "type": "object"
+      "type": "object",
+      "description": "本文は入れず、content_refで参照する。"
     },
     "content_ref": {
       "anyOf": [
@@ -130,5 +129,99 @@
     "content_ref",
     "prev_hash",
     "hash"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "step.applied"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "type": "object",
+            "properties": {
+              "input_seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "attempt": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "seed": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "now": {
+                "type": "string",
+                "minLength": 1
+              },
+              "state_hash": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "input_seq",
+              "attempt",
+              "seed",
+              "now",
+              "state_hash"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "step.started",
+              "step.failed"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "body": {
+            "type": "object",
+            "properties": {
+              "input_seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "attempt": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "seed": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{32}$"
+              },
+              "now": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "input_seq",
+              "attempt",
+              "seed",
+              "now"
+            ]
+          }
+        }
+      }
+    }
   ]
 }

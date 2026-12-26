@@ -3,20 +3,21 @@
   "valid": {
     "schema_version": "0.1-draft",
     "run_id": "synthetic-01",
-    "seq": 1,
+    "seq": 3,
     "event_id": "evt-1",
-    "type": "input.message",
-    "trust": "owner",
+    "type": "step.applied",
+    "trust": "runtime",
     "occurred_at": "2026-01-01T09:00:00Z",
     "epoch": 1,
     "causation_id": null,
     "body": {
-      "channel": "cli"
+      "input_seq": 1,
+      "attempt": 1,
+      "seed": "00000000000000000000000000000000",
+      "now": "day01T09:00",
+      "state_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     },
-    "content_ref": {
-      "ref": "c-1",
-      "sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    },
+    "content_ref": null,
     "prev_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
   },
@@ -37,6 +38,17 @@
       "why": "知らないイベント",
       "change": {
         "type": "permission.granted"
+      }
+    },
+    {
+      "why": "状態ハッシュのない遷移",
+      "change": {
+        "body": {
+          "input_seq": 1,
+          "attempt": 1,
+          "seed": "00000000000000000000000000000000",
+          "now": "day01T09:00"
+        }
       }
     }
   ]

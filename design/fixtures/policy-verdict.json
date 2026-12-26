@@ -1,6 +1,7 @@
 {
   "schema": "policy-verdict.schema.json",
   "valid": {
+    "effect_id": "ef-1",
     "proposal_id": "p-1",
     "decision": "deny",
     "stage": "policy",

@@ -14,10 +14,15 @@ sleep 1
 run() { (cd "$HOME" && "$L" -p "こんにちは" --new-agent --backend local -m openai-compatible/mock-1 --output-format json "$@" >/dev/null); }
 run --personality blank
 run --system-custom SYS-ONLY --toolset none --no-skills --no-system-info-reminder
+run --personality blank --permission-mode standard --system-custom SYS-ONLY --toolset none --no-skills --no-system-info-reminder
+# 一時的な会話（記憶なし）
+(cd "$HOME" && "$L" -p "こんにちは" --ephemeral --no-skills --permission-mode standard --system-custom SYS-ONLY --toolset none --no-system-info-reminder --backend local -m openai-compatible/mock-1 --output-format json >/dev/null)
 node -e '
 for (const l of require("fs").readFileSync("mock-openai.log","utf8").trim().split("\n")) {
   const j = JSON.parse(l); if (!j.b) continue;
   console.log("messages:", j.b.messages.map(m => m.role + "=" + JSON.stringify(m.content).length + "字").join(", "),
     "/ tools:", (j.b.tools || []).length,
-    "/ 全許可の指示:", JSON.stringify(j.b).includes("All tools auto-approved"));
+    "/ コーディング助手:", JSON.stringify(j.b).includes("coding assistant"),
+    "/ 全許可の指示:", JSON.stringify(j.b).includes("All tools auto-approved"),
+    "/ 許可の通知:", JSON.stringify(j.b).includes("Permission mode active"));
 }'

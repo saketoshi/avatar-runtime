@@ -6,7 +6,7 @@
     "persona_id": "persona-a",
     "genome": {
       "package_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "contract_version": "0.0.0",
+      "contract_version": "draft-0",
       "policy_version": "fixture-1"
     },
     "runtime": {
@@ -36,7 +36,21 @@
       "call_timeout_ms": 30000
     },
     "stop_grace_ms": 5000,
-    "notification": "inbox"
+    "notification": "inbox",
+    "owner_id": "synthetic-owner",
+    "limits": {
+      "step_timeout_ms": 1000,
+      "step_attempts": 3,
+      "model_attempts": 2,
+      "chain_depth": 8,
+      "min_wake_interval_ms": 600000,
+      "reflections_per_day": 1
+    },
+    "quiet_hours": {
+      "time_zone": "Asia/Tokyo",
+      "from": "22:00",
+      "to": "07:00"
+    }
   },
   "invalid": [
     {
@@ -61,6 +75,12 @@
       "why": "勝手に端末へ通知",
       "change": {
         "notification": "push"
+      }
+    },
+    {
+      "why": "連鎖の上限なし",
+      "change": {
+        "limits": {}
       }
     }
   ]

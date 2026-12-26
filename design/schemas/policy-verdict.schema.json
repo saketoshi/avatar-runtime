@@ -6,9 +6,21 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "proposal_id": {
+    "effect_id": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "proposal_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Genomeの提案の番号。モデル呼び出しではnull。"
     },
     "decision": {
       "enum": [
@@ -59,6 +71,7 @@
     }
   },
   "required": [
+    "effect_id",
     "proposal_id",
     "decision",
     "stage",

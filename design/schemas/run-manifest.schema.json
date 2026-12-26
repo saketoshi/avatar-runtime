@@ -179,7 +179,86 @@
       "enum": [
         "none",
         "inbox"
+      ],
+      "description": "端末への通知はR2の後半で、回数と時間帯の許可と一緒に加える。"
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "step_timeout_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60000
+        },
+        "step_attempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "model_attempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "chain_depth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "min_wake_interval_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 9007199254740991
+        },
+        "reflections_per_day": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "step_timeout_ms",
+        "step_attempts",
+        "model_attempts",
+        "chain_depth",
+        "min_wake_interval_ms",
+        "reflections_per_day"
       ]
+    },
+    "quiet_hours": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "time_zone": {
+              "type": "string",
+              "minLength": 1
+            },
+            "from": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+            },
+            "to": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+            }
+          },
+          "required": [
+            "time_zone",
+            "from",
+            "to"
+          ]
+        }
+      ]
+    },
+    "owner_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
     }
   },
   "required": [
@@ -192,6 +271,9 @@
     "provider",
     "budget",
     "stop_grace_ms",
-    "notification"
+    "notification",
+    "limits",
+    "quiet_hours",
+    "owner_id"
   ]
 }
