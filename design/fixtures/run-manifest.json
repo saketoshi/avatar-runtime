@@ -1,0 +1,67 @@
+{
+  "schema": "run-manifest.schema.json",
+  "valid": {
+    "schema_version": "0.1-draft",
+    "run_id": "synthetic-01",
+    "persona_id": "persona-a",
+    "genome": {
+      "package_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "contract_version": "0.0.0",
+      "policy_version": "fixture-1"
+    },
+    "runtime": {
+      "version": "0.0.0",
+      "js_engine_major": "node-22"
+    },
+    "seed": "00000000000000000000000000000000",
+    "provider": {
+      "id": "mock",
+      "model": "script-1",
+      "price_table": "free-1"
+    },
+    "budget": {
+      "micro_usd": {
+        "per_call": 0,
+        "per_day": 0,
+        "total": 0
+      },
+      "tokens": {
+        "per_call": 2000,
+        "per_day": 20000,
+        "total": 100000
+      },
+      "model_calls_per_day": 50,
+      "wakes_per_day": 24,
+      "max_concurrent_calls": 1,
+      "call_timeout_ms": 30000
+    },
+    "stop_grace_ms": 5000,
+    "notification": "inbox"
+  },
+  "invalid": [
+    {
+      "why": "予算なし",
+      "change": {
+        "budget": null
+      }
+    },
+    {
+      "why": "整数でない値",
+      "change": {
+        "stop_grace_ms": 0.5
+      }
+    },
+    {
+      "why": "鍵を設定に入れる",
+      "change": {
+        "api_key": "x"
+      }
+    },
+    {
+      "why": "勝手に端末へ通知",
+      "change": {
+        "notification": "push"
+      }
+    }
+  ]
+}

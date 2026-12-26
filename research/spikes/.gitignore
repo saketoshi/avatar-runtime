@@ -1,0 +1,3 @@
+node_modules/
+mock-openai.log
+package-lock.json

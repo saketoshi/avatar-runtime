@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/saketoshi/avatar-runtime/design/schemas/journal-event.schema.json",
+  "title": "記録の1イベント",
+  "$comment": "下書き。契約としては未確定。",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1-draft"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "type": {
+      "enum": [
+        "run.started",
+        "run.resumed",
+        "input.message",
+        "world.event",
+        "clock.wake",
+        "model.requested",
+        "model.completed",
+        "model.failed",
+        "action.proposed",
+        "action.planned",
+        "action.completed",
+        "action.failed",
+        "action.uncertain",
+        "policy.decided",
+        "budget.reserved",
+        "budget.settled",
+        "step.failed",
+        "control.changed",
+        "provider.changed",
+        "delegation.granted",
+        "delegation.revoked",
+        "reflection.proposed",
+        "content.deleted"
+      ]
+    },
+    "trust": {
+      "enum": [
+        "owner",
+        "environment",
+        "other_agent",
+        "model",
+        "runtime"
+      ],
+      "description": "入力経路で決まる。本文の内容からは決めない。"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "epoch": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "causation_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "body": {
+      "type": "object"
+    },
+    "content_ref": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ref": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "ref",
+            "sha256"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "prev_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "seq",
+    "event_id",
+    "type",
+    "trust",
+    "occurred_at",
+    "epoch",
+    "causation_id",
+    "body",
+    "content_ref",
+    "prev_hash",
+    "hash"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/saketoshi/avatar-runtime/design/schemas/action-proposal.schema.json",
+  "title": "行動の提案（Genomeが正本を決めるまでの仮の形）",
+  "$comment": "下書き。契約としては未確定。",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "proposal_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "action": {
+      "enum": [
+        "utterance",
+        "noop",
+        "rest",
+        "world.choose",
+        "notify.inbox"
+      ]
+    },
+    "arguments": {
+      "type": "object"
+    },
+    "evidence_event_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 2000
+    }
+  },
+  "required": [
+    "proposal_id",
+    "action",
+    "arguments",
+    "evidence_event_ids",
+    "reason"
+  ]
+}

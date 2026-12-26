@@ -1,0 +1,30 @@
+{
+  "schema": "policy-verdict.schema.json",
+  "valid": {
+    "proposal_id": "p-1",
+    "decision": "deny",
+    "stage": "policy",
+    "reason_codes": [
+      "engine_error"
+    ],
+    "policy_version": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "delegation_id": null,
+    "engine_errors": 1,
+    "decided_at": "2026-01-01T09:00:01Z"
+  },
+  "invalid": [
+    {
+      "why": "判定エラーがあるのに許可",
+      "change": {
+        "decision": "allow",
+        "stage": "recheck"
+      }
+    },
+    {
+      "why": "理由のない拒否",
+      "change": {
+        "reason_codes": []
+      }
+    }
+  ]
+}

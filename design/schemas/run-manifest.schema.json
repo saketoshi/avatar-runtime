@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/saketoshi/avatar-runtime/design/schemas/run-manifest.schema.json",
+  "title": "1つの実行の設定",
+  "$comment": "下書き。契約としては未確定。",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1-draft"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "persona_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "genome": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "package_hash": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "contract_version": {
+          "type": "string"
+        },
+        "policy_version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "package_hash",
+        "contract_version",
+        "policy_version"
+      ]
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "js_engine_major": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "js_engine_major"
+      ]
+    },
+    "seed": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "enum": [
+            "mock",
+            "anthropic",
+            "openai-compatible"
+          ]
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "price_table": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "model",
+        "price_table"
+      ]
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "micro_usd": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "per_call": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "per_day": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "per_call",
+            "per_day",
+            "total"
+          ]
+        },
+        "tokens": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "per_call": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "per_day": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "per_call",
+            "per_day",
+            "total"
+          ]
+        },
+        "model_calls_per_day": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "wakes_per_day": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "max_concurrent_calls": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "call_timeout_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600000
+        }
+      },
+      "required": [
+        "micro_usd",
+        "tokens",
+        "model_calls_per_day",
+        "wakes_per_day",
+        "max_concurrent_calls",
+        "call_timeout_ms"
+      ]
+    },
+    "stop_grace_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60000
+    },
+    "notification": {
+      "enum": [
+        "none",
+        "inbox"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "persona_id",
+    "genome",
+    "runtime",
+    "seed",
+    "provider",
+    "budget",
+    "stop_grace_ms",
+    "notification"
+  ]
+}

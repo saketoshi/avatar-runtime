@@ -1,0 +1,54 @@
+{
+  "schema": "delegation.schema.json",
+  "valid": {
+    "delegation_id": "d-1",
+    "principal": {
+      "kind": "human",
+      "issuer": "local",
+      "subject": "synthetic-owner"
+    },
+    "actor": {
+      "persona_id": "persona-a",
+      "run_id": "synthetic-01"
+    },
+    "audience": "mock-world",
+    "actions": [
+      "world.choose"
+    ],
+    "limits": {
+      "max_calls": 10,
+      "max_micro_usd": 0
+    },
+    "not_before": "2026-01-01T00:00:00Z",
+    "expires_at": "2026-01-02T00:00:00Z",
+    "redelegation": false
+  },
+  "invalid": [
+    {
+      "why": "相手を限定しない",
+      "change": {
+        "audience": "*"
+      }
+    },
+    {
+      "why": "何でも許す",
+      "change": {
+        "actions": [
+          "*"
+        ]
+      }
+    },
+    {
+      "why": "再委任",
+      "change": {
+        "redelegation": true
+      }
+    },
+    {
+      "why": "期限なし",
+      "change": {
+        "expires_at": null
+      }
+    }
+  ]
+}
