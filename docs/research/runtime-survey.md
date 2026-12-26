@@ -10,7 +10,7 @@
 |---|---|---|
 | Lettaを比較する | `letta-ai/letta` の main は案内ページだけになっている（`8816d3a`、2026-10-18）。旧サーバーは引退済みで、`AGENTS.md` が本番、試作、比較評価、研究、移植、フォークに使わないよう明記している | ソース |
 | sleep-time compute | 論文（[arXiv:2504.13171](https://arxiv.org/abs/2504.13171)）の再現用スクリプトで、組み込める部品ではない。最終更新は2025-04-30。手順は引退した `letta/letta` のDockerに依存している | ソース |
-| Lettaの現行コードは letta-code | 正しい。0.34.122（2026-12-25）。sleep-timeの機能は「dreaming / reflection」として、手元側の子エージェントに置き換わりつつある（[公式の説明](https://letta.com/blog/our-next-phase)、[記憶の文書](https://docs.letta.com/letta-code/memory/index.md)） | ソース、文書 |
+| Lettaの現行コードは letta-code | 正しい。0.34.122（2026-12-25）。sleep-timeの機能は「dreaming / reflection」として、手元側の子エージェントに置き換わりつつある。サーバー側の機能も残る（[公式の説明](https://letta.com/blog/our-next-phase)、[記憶の文書](https://docs.letta.com/letta-code/memory/index.md)） | ソース、文書 |
 
 ## 比較表
 
@@ -22,7 +22,7 @@
 | sleep-time compute | `ffdf662` / MIT | 研究用スクリプト | なし | なし | 該当なし | 考え方だけ参照する |
 | AIRI | 0.17.1、`6d53fda` / MIT | Web、デスクトップ | なし | ターンごとの判断回数（既定30） | レシピは持ち主の承認制。承認後は全ツールを使える | 表示と声の接続先にする |
 | LangGraph JS | 1.8.2 / MIT | ライブラリ | チェックポイント以降はモデルもAPIも**呼び直す**（[公式](https://docs.langchain.com/oss/javascript/langgraph/use-time-travel.md)） | 自分で作る | 自分で作る | 採用しない |
-| DBOS Transact TS | 5.9.0 / MIT | ライブラリとPostgreSQL | 完了した手順の結果を再利用する | キャンセルは次の手順の境目で効く。実行中の手順は止まらない（[公式](https://docs.dbos.dev/typescript/tutorials/workflow-management.md)） | 対象外 | 今は採用しない。複数台で動かす段階の第一候補 |
+| DBOS Transact TS | 5.9.0 / MIT | ライブラリとPostgreSQL | 完了した手順の結果を再利用する | キャンセルは次の手順の境目で効く。実行中の手順は、手順側が `cancelSignal` を見ない限り止まらない（[公式](https://docs.dbos.dev/typescript/tutorials/workflow-management.md)） | 対象外 | 今は採用しない。複数台で動かす段階の第一候補 |
 | Temporal TS | 1.28.0 / MIT（SDK） | 別のサーバーが要る | 決定的な再生（[公式](https://docs.temporal.io/develop/typescript/workflows/basics.md)） | 自分で作る | 対象外 | 今は採用しない |
 | Restate TS | SDK 1.19.1 / MIT、サーバーはBSL（[公式](https://docs.restate.dev/get-restate.md)） | 自分で置くなら別のサーバーが要る | 記録による再開 | 自分で作る | 対象外 | 今は採用しない |
 
@@ -56,7 +56,7 @@
 
 | 用途 | 候補 | 確認したこと |
 |---|---|---|
-| 記録の保存 | `node:sqlite` | 公式は「1.2 リリース候補」（v25.7.0から）。Node 22.24では実験的機能の警告が出る（実測） |
+| 記録の保存 | `node:sqlite` | 公式は「1.2 リリース候補」（v24.15.0とv25.7.0から）。v22系は「1.1 開発中」のままで、22.24では実験的機能の警告が出る（実測） |
 | 記録の保存（代替） | better-sqlite3 13.2.0 / MIT | ネイティブ部品が要る。未実測 |
 | 形の検査 | Ajv 8.20.0 / MIT | avatar-forgeが同じ版を使っている |
 | 許可の判定 | Cedar 4.16.0（`@cedar-policy/cedar-wasm`）/ Apache-2.0 | 実測は下記 |
@@ -81,7 +81,7 @@
 ## 安全性の先行研究
 
 - **CaMeL**（[arXiv:2503.18813](https://arxiv.org/abs/2503.18813)、プレプリント）: 信頼できる指示から作った制御の流れと、信頼できないデータを分ける。AgentDojoの課題の77%を解けた（防御なしは84%）。「モデルの外で守る」という本計画の方針と合います。
-- **記憶への毒入れ**（[arXiv:2601.05504](https://arxiv.org/abs/2601.05504)、プレプリント）: モデルに信頼度を採点させる防御は、毒入りの記憶にも満点を付けることがあった。小規模な実験なので数値は一般化できません。本設計では、信頼の区分をモデルに決めさせず、入力経路で決めます。
+- **記憶への毒入れ**（[arXiv:2601.05504](https://arxiv.org/abs/2601.05504)、プレプリント）: 本文8.2節の実験では、モデル（Gemini-2.0-Flash）に信頼度を採点させる防御が82件を受け入れ、すべてに満点を付け、そのうち54件が毒入りだった。各モデル1回ずつの実行なので、数値は一般化できません（本文は要約ツール経由で読み、別の担当役による原文照合は要旨だけ）。要旨には、正当な記憶が先にあると攻撃の効果が大きく下がるともあります。本設計では、信頼の区分をモデルに決めさせず、入力経路で決めます。
 - **代理権限の標準**: 土台はOAuthのトークン交換（RFC 8693）の `act` です。AIエージェント向けの拡張は個人提出の草案が複数ある段階で、[actor profile](https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-actor-profile-00) もIETFの承認を受けていません。今は草案を実装せず、`act` に写せる項目だけをそろえます。
 
 ## 確かめていないこと

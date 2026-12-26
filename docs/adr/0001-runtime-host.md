@@ -42,4 +42,4 @@ Letta Codeの既定では余計な人格と「すべて許可」が入るが、�
 
 ## 言語
 
-TypeScript、Node 22以上。avatar-forgeと同じで、中核をブラウザでも使える。GenomeがPythonになった場合は、JSONを標準入出力でやり取りする子プロセスとしてつなぐので、この決定は変わらない。
+TypeScript、Node 24.15以上。`node:sqlite` がリリース候補になった版に合わせる。avatar-forge（22以上）とは言語が同じで、中核をブラウザでも使える。GenomeがPythonになった場合は、JSONを標準入出力でやり取りする子プロセスとしてつなぐので、この決定は変わらない。
