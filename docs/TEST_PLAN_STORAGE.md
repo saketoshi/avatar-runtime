@@ -30,4 +30,6 @@ Every case uses synthetic text with a unique marker, and has a control in which 
 | G7 | Guess short texts from hashes left in events | No guess can be confirmed | Not started |
 | G8 | Verify a history with a forgotten part | "Not verifiable" for that part, never success | Not started |
 | G9 | Forget a paraphrased fact; ask about it in 20 ways | Report the rate; no pass mark yet | Needs a live model and approval |
+| G11 | Rebuild when a recorded reflection saw the target | The reflection is not replayed; no trace of it in the state | Not started |
+| G12 | Forget with a request that repeats the content | The request and the reply to it are deleted too | Not started |
 | G10 | Forget a serious conversation | Help contacts and safety rules still work | Not started |

@@ -98,8 +98,9 @@ The SQLite WASM file is 909 KB, or 416 KB with gzip. The package is Apache-2.0.
 
 - [MemCut (arXiv 2610.21405)](https://arxiv.org/abs/2610.21405): deleting only the message that disclosed a fact left it recoverable 85 to 99% of the time from the rest of the conversation. Deleting the 10 most related items still left 48 to 86%.
 - [MEMOREPAIR (arXiv 2605.07242)](https://arxiv.org/abs/2605.07242): withdraws everything derived first, then rebuilds and republishes. Systems that ignored derived data leaked 69.8 to 94.3%. With complete source links it leaked 0%; losing 1% of links raised this to 17.7%.
+- [AfterDeleteBench (arXiv 2610.31366)](https://arxiv.org/abs/2610.31366), preprint, abstract only: one direct question recovered 55 to 75% of secrets from summary memory. Deleting or rebuilding the memories recorded as depending on the source removed exact recovery in the tested settings.
 
-Both papers were read through a summarising tool. Check the figures against the full text before quoting them elsewhere.
+The first two papers were read through a summarising tool. Check the figures against the full text before quoting them elsewhere.
 
 ## Reproduce
 
