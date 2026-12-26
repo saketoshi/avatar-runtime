@@ -6,11 +6,15 @@
     "journal": "bash kill9.sh",
     "cedar": "node cedar-fail-closed.cjs",
     "letta": "bash letta-local.sh",
-    "schemas": "node check-schemas.mjs"
+    "schemas": "node check-schemas.mjs",
+    "store:node": "node storage/run-node.mjs",
+    "store:browser": "node storage/run-browser.mjs",
+    "forget": "node storage/run-forget.mjs"
   },
   "dependencies": {
     "@cedar-policy/cedar-wasm": "4.16.0",
     "@letta-ai/letta-code": "0.34.122",
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1"
   }

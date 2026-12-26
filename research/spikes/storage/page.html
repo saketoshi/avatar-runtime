@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>storage spike</title>
+<script type="module">
+const w = new Worker('./worker.mjs', { type: 'module' })
+window.log = []
+let id = 0; const waiting = new Map()
+w.onmessage = ({ data }) => { if (data.ack !== undefined) window.ack = data.ack; else { waiting.get(data.id)(data); waiting.delete(data.id) } }
+w.onerror = (e) => { window.broken = e.message }
+window.call = (op, ...args) => new Promise((ok, no) => { waiting.set(++id, (d) => d.error ? no(new Error(d.error)) : ok(d.result)); w.postMessage({ id, op, args }) })
+window.ready = true
+</script>
