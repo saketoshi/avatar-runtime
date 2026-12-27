@@ -9,6 +9,7 @@
     "schemas": "node check-schemas.mjs",
     "store:node": "node storage/run-node.mjs",
     "store:browser": "node storage/run-browser.mjs",
+    "store:page": "node storage/build-device-page.mjs",
     "forget": "node storage/run-forget.mjs"
   },
   "dependencies": {

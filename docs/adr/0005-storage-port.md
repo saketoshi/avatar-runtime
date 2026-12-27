@@ -73,6 +73,7 @@ The price is a 416 KB download (gzip), a worker, and one open tab at a time.
 ### Browser
 
 - Hold a Web Lock while the store is open. A second tab shows "open in another tab" instead of a broken conversation. The epoch still protects the data if the lock is ever wrong.
+- Open the pool with `preserveOnInitFailure: true`. By default, the SQLite library tries to delete the whole pool when it fails to start. Also set `forceReinitIfPreviouslyFailed` and retry for a few seconds: after a reload or a crash, the old page can still hold the files (seen in Chromium).
 - Call `navigator.storage.persist()` from the page after the first real conversation, and show the result honestly.
 - Offer an export file early. In Safari, data can be deleted after seven days of browser use without a visit. Nothing in the page can prevent that for certain.
 - Do not claim encryption at rest. A key in the same browser protects nothing against a reader of the disk.
@@ -91,7 +92,7 @@ The price is a 416 KB download (gzip), a worker, and one open tab at a time.
 
 ## What would change this decision
 
-Measure on a real iPhone, in Safari and as a Home Screen web app, with the same page:
+Measure on a real iPhone, in Safari and as a Home Screen web app, with the [storage test page](https://saketoshi.github.io/avatar-runtime/storage-test/). It uses synthetic text, sends nothing, and is built by `npm run store:page`. Turn GitHub Pages off when the measurements are done.
 
 | Question | Keep SQLite on OPFS if | Otherwise |
 |---|---|---|

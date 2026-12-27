@@ -84,6 +84,12 @@ With 1% of the source links missing, the last row becomes 4.0% removed and still
 
 `navigator.storage.persist()` is available only in a page, not in a worker (measured).
 
+Also seen in Chromium while building the phone test page:
+
+- After a reload or a kill, opening the SQLite pool failed for a moment because the old page still held its files. Retrying worked.
+- The library's documentation says that a failed start tries to delete the pool unless `preserveOnInitFailure` is set.
+- `localStorage` had not been written 8 seconds after a change when the browser was killed. IndexedDB with `strict` had.
+
 The SQLite WASM file is 909 KB, or 416 KB with gzip. The package is Apache-2.0.
 
 ### iPhone app
